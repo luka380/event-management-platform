@@ -7,9 +7,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import redis.clients.jedis.UnifiedJedis;
 import redis.clients.jedis.exceptions.JedisException;
-import redis.clients.jedis.params.SetParams;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -23,6 +23,15 @@ public class LoginLimiter {
     static final int MAX_PER_ACCOUNT = 5;
     static final int MAX_PER_ADDRESS = 30;
     static final Duration WINDOW = Duration.ofMinutes(15);
+
+    /** Counts up. Also starts the window, in the same step, so that no counter can stay without an end. */
+    private static final String COUNT_UP = """
+            local count = redis.call('INCR', KEYS[1])
+            if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+            return count
+            """;
+    /** Counts down, but only while the counter exists. It may have expired since the attempt was counted. */
+    private static final String COUNT_DOWN = "if redis.call('EXISTS', KEYS[1]) == 1 then redis.call('DECR', KEYS[1]) end";
 
     private static final Logger LOG = Logger.getLogger(LoginLimiter.class.getName());
 
@@ -43,15 +52,15 @@ public class LoginLimiter {
     public void loginSucceeded(String email, String address) {
         try {
             redis.del(accountKey(email));
-            redis.decr(addressKey(address));
+            redis.eval(COUNT_DOWN, List.of(addressKey(address)), List.of());
         } catch (JedisException e) {
             LOG.log(Level.WARNING, "Could not reset the login limit", e);
         }
     }
 
     private void count(String key, int max) {
-        redis.set(key, "0", SetParams.setParams().nx().ex(WINDOW.toSeconds()));
-        if (redis.incr(key) > max) {
+        long attempts = (Long) redis.eval(COUNT_UP, List.of(key), List.of(Long.toString(WINDOW.toSeconds())));
+        if (attempts > max) {
             throw ApiException.tooManyAttempts(Math.max(1, redis.ttl(key)));
         }
     }
