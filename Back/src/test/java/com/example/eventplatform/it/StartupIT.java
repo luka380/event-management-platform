@@ -69,7 +69,8 @@ class StartupIT {
                     INSERT INTO category (id, name, description) VALUES (2, 'MUSIC ', 'Concerts'), (3, 'Sport', 'x');
                     INSERT INTO event (id, createdat, description, location, maxoccupants, startsat, title, author_id,
                         category_id) VALUES (2, now(), 'x', 'x', 0, now(), 'Second event', 3, 2);
-                    INSERT INTO rsvp (email, event_id) VALUES ('{broken', 1), ('{"mail":1}', 1);
+                    INSERT INTO rsvp (email, event_id) VALUES ('{broken', 1), ('{"mail":1}', 1),
+                        ('{"email":"half\\uD800@example.com"}', 1), ('{"email":"nul\\u0000@example.com"}', 1);
                     SELECT setval('baseuser_id_seq', 5), setval('category_id_seq', 3), setval('event_id_seq', 2);
                     """.formatted(legacyHash(longPassword)));
             server.backend.start();

@@ -74,11 +74,11 @@ ALTER TABLE rsvp DROP CONSTRAINT fkt6xv40m475hn0aqbkwaqygcuk;
 ALTER TABLE rsvp ADD CONSTRAINT rsvp_event_fk FOREIGN KEY (event_id) REFERENCES event (id) ON DELETE CASCADE;
 ALTER TABLE rsvp ADD COLUMN createdat timestamptz NOT NULL DEFAULT now();
 -- The first version stored the whole request, {"email":"..."}, instead of the address in it. Requests without a
--- readable address cannot be kept.
+-- readable address cannot be kept. Those with half a character (such as \ud800) or a NUL would even stop the upgrade.
 CREATE TEMPORARY TABLE clean_rsvp ON COMMIT DROP AS
     SELECT DISTINCT event_id,
            lower(trim(CASE WHEN email NOT LIKE '{%' THEN email
-                           WHEN email IS JSON OBJECT AND email NOT LIKE '%\\u0000%' THEN email::json ->> 'email' END)) AS email
+                           WHEN email IS JSON OBJECT AND email !~* '\\u(0000|d[89a-f])' THEN email::json ->> 'email' END)) AS email
     FROM rsvp;
 DELETE FROM rsvp;
 INSERT INTO rsvp (event_id, email) SELECT event_id, email FROM clean_rsvp WHERE email <> '';
