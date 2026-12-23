@@ -154,6 +154,9 @@ are removed.
 
 GitHub Actions runs all of them.
 
+The browser tests also try wrong passwords, so a third run within 15 minutes meets the login limit and fails with
+`TOO_MANY_ATTEMPTS`. `docker compose restart redis` clears the counters.
+
 ## Limits
 
 - There is no HTTPS and no backup. For public use, put a proxy with a certificate in front and leave `COOKIE_SECURE` on.
