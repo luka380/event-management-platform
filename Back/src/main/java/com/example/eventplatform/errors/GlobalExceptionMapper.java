@@ -1,5 +1,6 @@
 package com.example.eventplatform.errors;
 
+import jakarta.resource.ResourceException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -27,9 +28,12 @@ public class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
                     // Services check first, so this only happens when two requests collide.
                     return new ApiException(ErrorCode.CONFLICT).toResponse();
                 }
+                // The second one comes from the connection pool.
                 case JDBCConnectionException e -> {
-                    LOG.log(Level.SEVERE, "The database is not available", e);
-                    return new ApiException(ErrorCode.UNAVAILABLE).toResponse();
+                    return unavailable(e);
+                }
+                case ResourceException e -> {
+                    return unavailable(e);
                 }
                 default -> {
                     // Look at what caused it.
@@ -42,5 +46,10 @@ public class GlobalExceptionMapper implements ExceptionMapper<Throwable> {
         }
         LOG.log(Level.SEVERE, "Request failed", exception);
         return new ApiException(ErrorCode.SERVER_ERROR).toResponse();
+    }
+
+    private static Response unavailable(Exception exception) {
+        LOG.log(Level.SEVERE, "The database is not available", exception);
+        return new ApiException(ErrorCode.UNAVAILABLE).toResponse();
     }
 }
