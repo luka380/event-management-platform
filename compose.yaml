@@ -18,7 +18,7 @@ services:
 
   # Holds only counters and cached numbers, so nothing is written to disk.
   redis:
-    image: redis:8.2-alpine
+    image: redis:8.12-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set it in .env}
     command: sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 128mb --maxmemory-policy volatile-ttl'
