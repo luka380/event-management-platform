@@ -1,77 +1,73 @@
-export const UserType = {
-    ANONYMOUS: "ANONYMOUS",
-    EVENT_CREATOR: "EVENT_CREATOR",
-    ADMIN: "ADMIN",
-} as const;
+export type UserType = "ANONYMOUS" | "EVENT_CREATOR" | "ADMIN";
+export type UserStatus = "ACTIVE" | "INACTIVE";
+export type Reaction = "NO_ACTION" | "LIKE" | "DISLIKE";
 
-export type UserType = typeof UserType[keyof typeof UserType];
-export type UserStatus = "ACTIVE" | "INACTIVE" | "BLOCKED" | string;
-
-export interface UserDTO {
+export interface User {
     id: number;
-    firstName?: string;
-    lastName?: string;
-    fullName?: string;
-    email?: string;
+    email: string;
+    firstName: string;
+    lastName: string;
     userType: UserType;
     userStatus: UserStatus;
 }
 
-export interface CategoryDTO {
+export interface Category {
     id: number;
-    name?: string;
-    description?: string;
+    name: string;
+    description: string;
 }
 
-export interface TagDTO {
-    id?: number;
-    name?: string;
-}
-
-export interface EventDTO {
+export interface EventSummary {
     id: number;
-    title?: string;
-    description?: string;
-    createdAt?: string;
-    startsAt?: string;
-    location?: string;
-    views?: number;
-    likeCount?: number;
-    dislikeCount?: number;
-    maxCapacity?: number | null;
-    author?: UserDTO;
-    category?: CategoryDTO;
-    tags?: (TagDTO | string)[];
-    eventStatus: {
-        eventId: number;
-        likes: number;
-        dislikes: number;
-        views: number;
-    };
-    userStatus: {
-        userId: number;
-        eventId: number;
-        reaction: "NO_VIEW" | "NO_REACTION" | "LIKE" | "DISLIKE"
-    };
+    title: string;
+    description: string;
+    createdAt: string;
+    /** Local time at the venue, without a time zone. */
+    startsAt: string;
+    location: string;
+    /** Null when the event does not take sign-ups. */
+    maxCapacity: number | null;
+    author: { id: number; firstName: string; lastName: string };
+    category: Category;
+    tags: string[];
 }
 
-export interface CommentDTO {
+export interface EventStats {
+    views: number;
+    likes: number;
+    dislikes: number;
+}
+
+export interface EventDetails extends EventSummary {
+    stats: EventStats;
+    signUps: number;
+    started: boolean;
+    myReaction: Reaction;
+}
+
+export interface RankedEvent {
+    event: EventSummary;
+    count: number;
+}
+
+export interface Comment {
     id: number;
-    authorName?: string;
-    text?: string;
-    createdAt?: string;
-    likes?: number;
-    dislikes?: number;
+    authorName: string;
+    text: string;
+    createdAt: string;
+    likes: number;
+    dislikes: number;
+    myReaction: Reaction;
 }
 
-export interface PageDTO<T> {
-    items?: T[];
-    total?: number;
-    page?: number;
-    size?: number;
-    content?: T[];
-    results?: T[];
-    data?: T[];
-    totalElements?: number;
-    count?: number;
+export interface SignUp {
+    email: string;
+    createdAt: string;
+}
+
+export interface Page<T> {
+    items: T[];
+    total: number;
+    page: number;
+    size: number;
 }

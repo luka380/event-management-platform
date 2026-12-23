@@ -1,53 +1,18 @@
 import {Button} from "./Button.tsx";
 
-type PaginationKnownTotal = {
+export function Pagination({page, size, total, onChange}: {
     page: number;
-    onPrev: () => void;
-    onNext: () => void;
     size: number;
     total: number;
-    isEnd?: never;
-};
-
-type PaginationUnknownTotal = {
-    page: number;
-    onPrev: () => void;
-    onNext: () => void;
-    isEnd: boolean;
-    size?: never;
-    total?: never;
-};
-
-type PaginationProps = PaginationKnownTotal | PaginationUnknownTotal;
-
-export function Pagination(props: PaginationProps) {
-    const {page, onPrev, onNext} = props;
-
-    const hasTotals = "size" in props && "total" in props;
-    const lastPage = hasTotals
-        ? Math.max(0, Math.ceil((props.total || 0) / (props.size || 10)) - 1)
-        : undefined;
-
-    const disablePrev = page <= 0;
-    const disableNext = hasTotals ? page >= (lastPage as number) : props.isEnd;
-
+    onChange: (page: number) => void;
+}) {
+    const pages = Math.max(1, Math.ceil(total / size));
+    if (pages === 1 && page === 0) return null;
     return (
-        <div className="mt-6 flex items-center gap-3 text-white">
-            <Button size="sm" variant="primary" disabled={disablePrev} onClick={onPrev} aria-label="Prethodna strana">
-                Prev
-            </Button>
-
-            <div className="text-sm text-gray-600">
-                {hasTotals ? (
-                    <>Strana {page + 1} / {(lastPage as number) + 1}</>
-                ) : (
-                    <>Strana {page + 1}</>
-                )}
-            </div>
-
-            <Button size="sm" variant="primary" disabled={disableNext} onClick={onNext} aria-label="Sledeća strana">
-                Next
-            </Button>
-        </div>
+        <nav aria-label="Stranice" className="mt-6 flex items-center justify-center gap-3 text-sm text-gray-700">
+            <Button disabled={page === 0} onClick={() => onChange(page - 1)}>Prethodna</Button>
+            <span>Strana {page + 1} od {pages}</span>
+            <Button disabled={page + 1 >= pages} onClick={() => onChange(page + 1)}>Sledeća</Button>
+        </nav>
     );
 }

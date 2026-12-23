@@ -1,45 +1,31 @@
-import React, {useEffect, useState} from "react";
-import {createPortal} from "react-dom";
+import {type ReactNode, useEffect, useRef} from "react";
+import {Button} from "./Button.tsx";
 
-export function Modal({
-                          open,
-                          onClose,
-                          children,
-                          center = true,
-                      }: {
-    open: boolean;
-    onClose: () => void;
-    children: React.ReactNode;
-    center?: boolean;
-}) {
-    const [mounted, setMounted] = useState(false);
+/** Shown for as long as it is rendered. The browser keeps the focus inside and closes it with Escape. */
+export function Modal({title, onClose, children}: { title: string; onClose: () => void; children: ReactNode }) {
+    const dialog = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
-        setMounted(true);
+        const element = dialog.current;
+        element?.showModal();
+        return () => element?.close();
     }, []);
 
-    useEffect(() => {
-        if (!open) return;
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        return () => {
-            document.body.style.overflow = prev;
-        };
-    }, [open]);
-
-    if (!open || !mounted) return null;
-
-    return createPortal(
-        <div className="fixed inset-0 z-[1000] pointer-events-auto">
-            <div className="absolute inset-0 bg-black/50" onClick={onClose}/>
-            <div
-                className={`relative w-full min-h-[100svh] flex ${
-                    center ? "items-center" : "items-start"
-                } justify-center p-4 md:p-6 overflow-y-auto`}
-            >
-                {children}
+    return (
+        <dialog
+            ref={dialog}
+            aria-label={title}
+            onCancel={(event) => {
+                event.preventDefault();
+                onClose();
+            }}
+            className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl p-5 shadow-xl backdrop:bg-black/50"
+        >
+            <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+                <Button onClick={onClose}>Zatvori</Button>
             </div>
-        </div>,
-        document.body
+            {children}
+        </dialog>
     );
 }

@@ -1,27 +1,26 @@
-import type {EventDTO} from "../models.ts";
-import {formatToDT} from "../api.ts";
+import {Link} from "react-router";
+import type {EventSummary} from "../models.ts";
+import {formatDateTime} from "../texts.ts";
 
-export function EventGrid({items = [] as EventDTO[]}) {
-    if (!items?.length) return <div className="text-sm text-gray-600">Nema rezultata.</div>;
+export function EventGrid({events, note}: { events: EventSummary[]; note?: (event: EventSummary) => string }) {
     return (
-        <div
-            className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
-            {items.slice(0, 50).map((e) => (
-                <article
-                    key={e.id}
-                    className="group rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md cursor-pointer"
-                    onClick={() => window.dispatchEvent(new CustomEvent<number>("open-event", {detail: e.id}))}
-                >
-                    <div className="mb-1 flex items-center justify-between gap-3">
-                        <h3 className="text-base font-semibold leading-tight group-hover:underline">
-                            {e.title}
-                        </h3>
-                        <span className="text-xs text-gray-500">{formatToDT(e.createdAt)}</span>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {events.map((event) => (
+                <li key={event.id} className="relative flex flex-col rounded-xl border border-gray-200 p-4 transition hover:border-indigo-300 hover:shadow-sm">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800">{event.category.name}</span>
+                        {note && <span className="text-gray-600">{note(event)}</span>}
                     </div>
-                    <p className="line-clamp-3 text-sm text-gray-700">{e.description}</p>
-                    <div className="mt-3 text-xs text-gray-500">Lokacija: {e.location || "—"}</div>
-                </article>
+                    <h3 className="font-semibold wrap-anywhere text-gray-900">
+                        {/* The link covers the whole card. */}
+                        <Link to={`/events/${event.id}`} className="after:absolute after:inset-0">{event.title}</Link>
+                    </h3>
+                    <p className="mt-1 line-clamp-3 text-sm wrap-anywhere text-gray-700">{event.description}</p>
+                    <p className="mt-auto pt-3 text-xs wrap-anywhere text-gray-600">
+                        {formatDateTime(event.startsAt)} · {event.location}
+                    </p>
+                </li>
             ))}
-        </div>
+        </ul>
     );
 }
