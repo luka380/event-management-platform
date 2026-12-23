@@ -26,8 +26,10 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # A new major version cannot read the existing data directory, so it needs a planned upgrade.
+      # Major versions of databases need a planned upgrade. PostgreSQL cannot even read the old data directory.
       - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: redis
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions

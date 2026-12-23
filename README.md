@@ -15,7 +15,7 @@ It began as a university exam project and was later completed and hardened.
 |---|---|
 | ![List of users with their roles and status](docs/screenshots/users.png) | ![Home page, event page and event management on a phone](docs/screenshots/phone.png) |
 
-The interface is in Serbian. The names, events and comments in the pictures are invented demo data.
+The interface is in English and Serbian. The names, events and comments in the pictures are invented demo data.
 
 ## Features
 
@@ -23,8 +23,11 @@ The interface is in Serbian. The names, events and comments in the pictures are 
 
 - newest events, most visited events of the last 7, 30 or 60 days, and the events with the most reactions
 - search by text, category and tag, with addresses that can be shared
+- English or Serbian, chosen by the language of the browser and changed with one click. What users write, and the demo
+  data, is not translated
 - event pages with similar events, views, likes and dislikes, counted once per visitor
-- comments, which can also be liked and disliked
+- comments, which can also be liked and disliked. A mark shows whether one comes from the organizer, another
+  registered user or a guest, because guests can use any name
 - sign-up by email, up to the capacity of the event
 
 **Event creators**:
@@ -81,7 +84,7 @@ Docker Compose reads these from `.env` and refuses to start while a required one
 | `POSTGRES_PASSWORD` | yes | Password of the database, set when the database is first created |
 | `REDIS_PASSWORD` | yes | Password of Redis |
 | `JWT_SECRET` | yes | Signs the cookies, at least 32 characters. Changing it logs everybody out |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | The first administrator. Used only when there is no active administrator |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | The administrator to create or restore when none can log in, see below. Ignored otherwise |
 | `DEMO_DATA` | no, `false` | `true` adds invented content, but only to an empty database |
 | `DEMO_PASSWORD` | with demo data | Password of the demo users |
 | `COOKIE_SECURE` | no, `true` | `false` allows logging in over plain HTTP. Only for trying it out |
@@ -89,6 +92,16 @@ Docker Compose reads these from `.env` and refuses to start while a required one
 | `EVENT_TIME_ZONE` | no, `Europe/Belgrade` | Time zone in which the start of events is given |
 
 Passwords of users need at least 10 characters and at most 72 bytes.
+
+**No administrator can log in?** Restart the backend. When there is no active administrator with a password, the account
+with `ADMIN_EMAIL` becomes one with `ADMIN_PASSWORD`, even if it was inactive or had another role. If there is no such
+account, it is created. The application cannot know that somebody forgot a password. If that happens to the only
+administrator, deactivate the account first, and restart after it:
+
+```bash
+docker compose exec db psql -U events -d events -c "UPDATE baseuser SET userstatus = 'INACTIVE' WHERE usertype = 'ADMIN'"
+docker compose restart backend
+```
 
 ## Security
 
@@ -116,16 +129,28 @@ The database schema is in `Back/src/main/resources/db/migration`. Flyway applies
 ### Upgrading a database of the first version
 
 Back up the database, then point the application at it. The first start upgrades the schema and replaces the old
-password hashes, so every account is protected right away and existing passwords keep working.
+password hashes, so every account is protected right away and existing passwords keep working, also those longer than the
+limit for new ones. Three things may need attention afterwards:
+
+- **Accounts whose addresses differ only in case**, such as `Ana@example.com` and `ana@example.com`. The oldest one that
+  can be used keeps the address. The others keep their password, role and events, but log in with an address like
+  `duplicate-7-ana@example.com`, where 7 is the number of the account. The backend logs a warning with these addresses
+  at every start until an administrator gives each account another address, or deletes it, under Manage > Users.
+- **Accounts that accepted any password** because of a mistake in the first version. They cannot log in until an
+  administrator sets a password. If no other administrator is left, `ADMIN_EMAIL` applies as described above.
+- **Older comments** are all marked as written by guests, because the first version did not record who wrote them.
+
+Categories whose names differ only in case become one, with the events of all. Sign-ups without a readable email address
+are removed.
 
 ## Tests
 
 | Command | What it covers |
 |---|---|
-| `cd Back && mvn verify` | 38 unit tests and 44 integration tests. The latter run the real WildFly image against a throwaway PostgreSQL and Redis. Needs Java 21, Maven 3.9 and Docker |
-| `cd Front && npm test` | 34 component tests |
+| `cd Back && mvn verify` | 39 unit tests and 54 integration tests. The latter run the real WildFly image against a throwaway PostgreSQL and Redis. Needs Java 21, Maven 3.9 and Docker |
+| `cd Front && npm test` | 54 component tests, including that both languages are complete |
 | `cd Front && npm run lint` | Lint rules, including those for React hooks |
-| `cd Front && npm run test:e2e` | 13 browser tests, each at desktop and phone width. They need the running application and its `.env`, and leave test events and users in it. Run `npx playwright install chromium` once before |
+| `cd Front && npm run test:e2e` | 16 browser tests, each at desktop and phone width. They need the running application and its `.env`, and leave test events and users in it. Run `npx playwright install chromium` once before |
 
 GitHub Actions runs all of them.
 
@@ -138,4 +163,4 @@ GitHub Actions runs all of them.
   forgotten passwords are reset by an administrator.
 - Comments are open to everybody, without a limit on how many one visitor can post.
 - Five wrong passwords lock an account for everybody, including its owner, until the 15 minutes are over.
-- The interface exists only in Serbian.
+- The browser draws the calendar for the start of an event, in its own language and not in the one chosen on the site.
