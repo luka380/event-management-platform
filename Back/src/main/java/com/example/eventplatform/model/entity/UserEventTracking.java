@@ -1,44 +1,44 @@
 package com.example.eventplatform.model.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
+import java.time.Instant;
+/** One row per visitor and event. The row itself counts as a view. */
 @Getter
-@Setter
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table
 public class UserEventTracking {
     @EmbeddedId
     private CombinedKey combinedKey;
-    @ManyToOne
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @MapsId("eventId")
-    @OnDelete(action = OnDeleteAction.CASCADE)
     private Event event;
-    @ManyToOne
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @MapsId("userId")
-    @OnDelete(action = OnDeleteAction.CASCADE)
     private BaseUser user;
+
+    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private UserReaction reaction;
 
+    @Column(nullable = false)
+    private Instant viewedAt;
+
+    @EqualsAndHashCode
+    @NoArgsConstructor
     @Embeddable
     public static class CombinedKey {
-        private long userId;
-        private long eventId;
+        private Long userId;
+        private Long eventId;
 
-        public CombinedKey(long userId, long eventId) {
+        public CombinedKey(Long userId, Long eventId) {
             this.userId = userId;
             this.eventId = eventId;
-        }
-
-        public CombinedKey() {
         }
     }
 }

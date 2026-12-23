@@ -1,101 +1,19 @@
 package com.example.eventplatform.model.dto;
 
-import com.example.eventplatform.model.entity.*;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonSetter;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import com.example.eventplatform.model.entity.RegisteredUser;
+import com.example.eventplatform.model.entity.UserStatus;
+import com.example.eventplatform.model.entity.UserType;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Objects;
+/** An account as administrators and the account owner see it. Never carries the password hash. */
+public record UserDTO(Long id, String email, String firstName, String lastName, UserType userType,
+                      UserStatus userStatus) {
 
-@Getter
-@Setter
-@AllArgsConstructor
-@NoArgsConstructor
-public class UserDTO {
-    protected long id;
-    private String email;
-    private String name;
-    private String firstName;
-    private String lastName;
-    private UserType userType = UserType.EVENT_CREATOR;
-    private UserStatus userStatus = UserStatus.ACTIVE;
-    private Long password;
+    /** What a visitor without an account gets when asking who they are. */
+    public static final UserDTO ANONYMOUS =
+            new UserDTO(null, null, null, null, UserType.ANONYMOUS, UserStatus.ACTIVE);
 
-    @JsonSetter("password")
-    public void setPassword(String password){
-        this.password = hashPassword(password, "salty");
-    }
-
-    public UserDTO(long id) {
-        this.id = id;
-    }
-
-    public static UserDTO fromEntity(BaseUser user) {
-        switch (user) {
-            case RegisteredUser registeredUser -> {
-                UserDTO dto = new UserDTO();
-                dto.id = registeredUser.getId();
-                dto.email = registeredUser.getEmail();
-                dto.firstName = registeredUser.getFirstname();
-                dto.lastName = registeredUser.getLastname();
-                dto.userType = registeredUser.getUserType();
-                dto.userStatus = registeredUser.getUserStatus();
-                dto.password = registeredUser.getPassword();
-                return dto;
-            }
-            case AnonymousUser anonymousUser -> {
-                UserDTO dto = new UserDTO();
-                dto.id = anonymousUser.getId();
-                dto.email = anonymousUser.getEmail();
-                dto.name = anonymousUser.getName();
-                dto.userType = anonymousUser.getUserType();
-                dto.userStatus = anonymousUser.getUserStatus();
-                return dto;
-            }
-            case null, default -> {
-                return null;
-            }
-        }
-    }
-
-    public BaseUser toEntity() {
-        if (this.userType == UserType.ANONYMOUS) {
-            AnonymousUser anonymousUser = new AnonymousUser();
-            anonymousUser.setId(id);
-            anonymousUser.setEmail(email);
-            anonymousUser.setName(name);
-            anonymousUser.setUserStatus(userStatus);
-            anonymousUser.setUserType(userType);
-            return anonymousUser;
-        } else {
-            RegisteredUser user = new RegisteredUser();
-            user.setId(this.id);
-            user.setEmail(this.email);
-            user.setFirstname(this.firstName);
-            user.setLastname(this.lastName);
-            user.setUserType(this.userType);
-            user.setUserStatus(this.userStatus);
-            user.setPassword(this.password);
-            return user;
-        }
-    }
-
-    public Long hashPassword(String password, String salt) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest((password + salt).getBytes());
-            long result = 0;
-            for (int i = 0; i < 8; i++) {
-                result = (result << 8) | (digest[i] & 0xFF);
-            }
-            return result;
-        } catch (NoSuchAlgorithmException e) {
-            return null;
-        }
+    public static UserDTO fromEntity(RegisteredUser user) {
+        return new UserDTO(user.getId(), user.getEmail(), user.getFirstname(), user.getLastname(),
+                user.getUserType(), user.getUserStatus());
     }
 }

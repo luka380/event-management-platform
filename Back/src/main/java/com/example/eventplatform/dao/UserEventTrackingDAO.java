@@ -1,66 +1,75 @@
 package com.example.eventplatform.dao;
 
 import com.example.eventplatform.model.dto.EventStatsDTO;
-import com.example.eventplatform.model.dto.UserEventStatusDTO;
-import com.example.eventplatform.model.dto.UserReactionDTO;
-import com.example.eventplatform.model.entity.Event;
-import com.example.eventplatform.model.entity.RegisteredUser;
 import com.example.eventplatform.model.entity.UserEventTracking;
 import com.example.eventplatform.model.entity.UserReaction;
-import jakarta.ejb.Stateless;
+import jakarta.enterprise.context.ApplicationScoped;
 
-import static com.example.eventplatform.model.dto.UserReactionDTO.UserReactionDTOEnum.*;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-@Stateless
+/** Views and reactions. Both are written with a single statement, so repeated clicks cannot collide. */
+@ApplicationScoped
 public class UserEventTrackingDAO extends SimpleAbstractDAO<UserEventTracking, UserEventTracking.CombinedKey> {
-
-    protected UserEventTrackingDAO() {
+    public UserEventTrackingDAO() {
         super(UserEventTracking.class);
     }
 
-    public EventStatsDTO getEventStats(Long eventId) {
-        Object[] row = (Object[]) em.createQuery("SELECT SUM(CASE WHEN uet.reaction = :like THEN 1 ELSE 0 END), SUM(CASE WHEN uet.reaction = :dislike THEN 1 ELSE 0 END), COUNT(uet) FROM UserEventTracking uet WHERE uet.combinedKey.eventId = :eventId").
-                setParameter("eventId", eventId).
-                setParameter("like", UserReaction.LIKE).
-                setParameter("dislike", UserReaction.DISLIKE).
-                getSingleResult();
-
-        long likes = row[0] == null ? 0L : (Long) row[0];
-        long dislikes = row[1] == null ? 0L : (Long) row[1];
-        long views = row[2] == null ? 0L : (Long) row[2];
-
-        return new EventStatsDTO(eventId, likes, dislikes, views);
+    /** @return false when this visitor had already seen the event */
+    public boolean addView(Long eventId, Long userId) {
+        return em.createNativeQuery("INSERT INTO usereventtracking (event_id, user_id, reaction, viewedat) "
+                        + "VALUES (:eventId, :userId, 'NO_ACTION', now()) ON CONFLICT DO NOTHING")
+                .setParameter("eventId", eventId)
+                .setParameter("userId", userId)
+                .executeUpdate() > 0;
     }
 
-    public UserEventStatusDTO getUserEventStatus(Long userId, Long eventId) {
-        UserEventTracking uet = em.find(UserEventTracking.class, new UserEventTracking.CombinedKey(userId, eventId));
-        UserReactionDTO userReactionDTO;
-
-        if (uet != null) {
-            switch (uet.getReaction()) {
-                case LIKE:
-                    userReactionDTO = new UserReactionDTO(LIKE);
-                    break;
-                case DISLIKE:
-                    userReactionDTO = new UserReactionDTO(DISLIKE);
-                    break;
-                default:
-                    userReactionDTO = new UserReactionDTO(NO_REACTION);
-            }
-        } else {
-            userReactionDTO = new UserReactionDTO(NO_VIEW);
-        }
-
-        return new UserEventStatusDTO(userId, eventId, userReactionDTO);
+    public void setReaction(Long eventId, Long userId, UserReaction reaction) {
+        em.createNativeQuery("INSERT INTO usereventtracking (event_id, user_id, reaction, viewedat) "
+                        + "VALUES (:eventId, :userId, :reaction, now()) "
+                        + "ON CONFLICT (event_id, user_id) DO UPDATE SET reaction = excluded.reaction")
+                .setParameter("eventId", eventId)
+                .setParameter("userId", userId)
+                .setParameter("reaction", reaction.name())
+                .executeUpdate();
     }
 
-    public UserReaction upsertReaction(Long eventId, Long userId, UserReaction type) {
-        UserEventTracking uet = new UserEventTracking();
-        uet.setCombinedKey(new UserEventTracking.CombinedKey(userId, eventId));
-        uet.setEvent(em.getReference(Event.class, eventId));
-        uet.setUser(em.getReference(RegisteredUser.class, userId));
-        uet.setReaction(type);
-        return em.merge(uet).getReaction();
+    public UserReaction getReaction(Long eventId, Long userId) {
+        return findById(new UserEventTracking.CombinedKey(userId, eventId))
+                .map(UserEventTracking::getReaction)
+                .orElse(UserReaction.NO_ACTION);
     }
 
+    public EventStatsDTO getStats(Long eventId) {
+        return em.createQuery("SELECT new com.example.eventplatform.model.dto.EventStatsDTO(COUNT(t), "
+                        + "COALESCE(SUM(CASE WHEN t.reaction = LIKE THEN 1 ELSE 0 END), 0), "
+                        + "COALESCE(SUM(CASE WHEN t.reaction = DISLIKE THEN 1 ELSE 0 END), 0)) "
+                        + "FROM UserEventTracking t WHERE t.combinedKey.eventId = :eventId", EventStatsDTO.class)
+                .setParameter("eventId", eventId)
+                .getSingleResult();
+    }
+
+    /** Event ids with their number of views since the given time, the most viewed first. */
+    public Map<Long, Long> getMostViewed(Instant since, int limit) {
+        return ranking("WHERE t.viewedAt >= :value", since, limit);
+    }
+
+    /** Event ids with their number of likes and dislikes, the most first. */
+    public Map<Long, Long> getMostReacted(int limit) {
+        return ranking("WHERE t.reaction <> :value", UserReaction.NO_ACTION, limit);
+    }
+
+    private Map<Long, Long> ranking(String where, Object value, int limit) {
+        List<Object[]> rows = em.createQuery("SELECT t.combinedKey.eventId, COUNT(t) FROM UserEventTracking t "
+                        + where + " GROUP BY t.combinedKey.eventId ORDER BY COUNT(t) DESC, t.combinedKey.eventId DESC",
+                        Object[].class)
+                .setParameter("value", value)
+                .setMaxResults(limit)
+                .getResultList();
+        Map<Long, Long> ranking = new LinkedHashMap<>();
+        rows.forEach(row -> ranking.put((Long) row[0], (Long) row[1]));
+        return ranking;
+    }
 }

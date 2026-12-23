@@ -1,35 +1,43 @@
 package com.example.eventplatform.model.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
+
+import java.time.Instant;
 
 @Getter
-@Setter
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table
 public class RSVP {
     @EmbeddedId
     private CombinedKey combinedKey;
-    @ManyToOne
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @MapsId("eventId")
     private Event event;
 
+    @Column(nullable = false)
+    private Instant createdAt;
+
+    public RSVP(Event event, String email, Instant createdAt) {
+        this.combinedKey = new CombinedKey(email, event.getId());
+        this.event = event;
+        this.createdAt = createdAt;
+    }
+
+    @Getter
+    @EqualsAndHashCode
+    @NoArgsConstructor
     @Embeddable
     public static class CombinedKey {
         private String email;
-        private long eventId;
+        private Long eventId;
 
-        public CombinedKey(String email, long eventId) {
+        public CombinedKey(String email, Long eventId) {
             this.email = email;
             this.eventId = eventId;
-        }
-
-        public CombinedKey() {
         }
     }
 }

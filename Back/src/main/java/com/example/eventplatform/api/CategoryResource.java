@@ -1,6 +1,8 @@
 package com.example.eventplatform.api;
 
 import com.example.eventplatform.model.dto.CategoryDTO;
+import com.example.eventplatform.model.dto.EventDTO;
+import com.example.eventplatform.model.dto.PageDTO;
 import com.example.eventplatform.services.CategoryService;
 import com.example.eventplatform.services.EventService;
 import jakarta.annotation.security.PermitAll;
@@ -9,6 +11,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -17,47 +20,53 @@ import jakarta.ws.rs.core.Response;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class CategoryResource {
-
     @Inject
-    private CategoryService categoryService;
+    CategoryService categoryService;
     @Inject
-    private EventService eventService;
+    EventService eventService;
 
     @GET
     @PermitAll
-    public Response listCategories(
-            @QueryParam("page") @DefaultValue("0") @Min(0) int page,
+    public PageDTO<CategoryDTO> listCategories(
+            @QueryParam("page") @DefaultValue("0") @Min(0) @Max(100_000) int page,
             @QueryParam("size") @DefaultValue("20") @Min(1) @Max(100) int size) {
-        return Response.status(Response.Status.OK).entity(categoryService.getCategories(page, size)).build();
+        return categoryService.getCategories(page, size);
+    }
+
+    @GET
+    @PermitAll
+    @Path("/{id}")
+    public CategoryDTO getCategory(@PathParam("id") Long id) {
+        return categoryService.getCategory(id);
+    }
+
+    @GET
+    @PermitAll
+    @Path("/{id}/events")
+    public PageDTO<EventDTO> listCategoryEvents(
+            @PathParam("id") Long id,
+            @QueryParam("page") @DefaultValue("0") @Min(0) @Max(100_000) int page,
+            @QueryParam("size") @DefaultValue("20") @Min(1) @Max(100) int size) {
+        return eventService.getCategoryEvents(id, page, size);
     }
 
     @POST
     @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
-    public Response createCategory(@Valid CategoryDTO category) {
-        return Response.status(Response.Status.OK).entity(categoryService.createCategory(category)).build();
+    public Response createCategory(@Valid @NotNull CategoryDTO category) {
+        return Response.status(Response.Status.CREATED).entity(categoryService.createCategory(category)).build();
     }
 
     @PUT
     @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
     @Path("/{id}")
-    public Response updateCategory(@PathParam("id") Long id, CategoryDTO category) {
-        return Response.status(Response.Status.OK).entity(categoryService.updateCategory(id, category)).build();
+    public CategoryDTO updateCategory(@PathParam("id") Long id, @Valid @NotNull CategoryDTO category) {
+        return categoryService.updateCategory(id, category);
     }
 
     @DELETE
     @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
     @Path("/{id}")
-    public Response deleteCategory(@PathParam("id") Long id) {
-        return Response.status(Response.Status.OK).entity(categoryService.deleteCategory(id)).build();
-    }
-
-    @GET
-    @PermitAll
-    @Path("/{id}")
-    public Response listCategoryEvents(
-            @QueryParam("page") @DefaultValue("0") @Min(0) int page,
-            @QueryParam("size") @DefaultValue("20") @Min(1) @Max(100) int size,
-            @PathParam("id") Long id) {
-        return Response.status(Response.Status.OK).entity(eventService.getEvents(page, size, null, id, null)).build();
+    public void deleteCategory(@PathParam("id") Long id) {
+        categoryService.deleteCategory(id);
     }
 }

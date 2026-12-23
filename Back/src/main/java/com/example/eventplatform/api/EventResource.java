@@ -1,16 +1,19 @@
 package com.example.eventplatform.api;
 
-import com.example.eventplatform.model.dto.CommentDTO;
-import com.example.eventplatform.model.dto.EventDTO;
-import com.example.eventplatform.model.dto.UserReactionDTO;
-import com.example.eventplatform.model.entity.UserReaction;
+import com.example.eventplatform.dao.EventDAO;
+import com.example.eventplatform.model.dto.*;
+import com.example.eventplatform.services.CommentService;
 import com.example.eventplatform.services.EventService;
+import com.example.eventplatform.services.ReactionService;
+import com.example.eventplatform.services.RsvpService;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -21,139 +24,119 @@ import java.util.List;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class EventResource {
-
     @Inject
-    private EventService eventService;
+    EventService eventService;
+    @Inject
+    ReactionService reactionService;
+    @Inject
+    CommentService commentService;
+    @Inject
+    RsvpService rsvpService;
 
     @GET
     @PermitAll
-    public Response listEvents(
-            @QueryParam("page") @DefaultValue("0") @Min(0) int page,
-            @QueryParam("size") @DefaultValue("20") @Min(1) @Max(100) int size) {
-        return Response.status(Response.Status.OK).entity(eventService.getEvents(page, size)).build();
-    }
-
-    @GET
-    @PermitAll
-    @Path("/{id}")
-    public Response getEvent(@PathParam("id") Long id) {
-        return Response.status(Response.Status.OK).entity(eventService.getEvent(id)).build();
-    }
-
-    @POST
-    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
-    public Response createEvent(@Valid EventDTO event) {
-        return Response.status(Response.Status.OK).entity(eventService.createEvent(event)).build();
-    }
-
-    @PUT
-    @Path("/{id}")
-    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
-    public Response updateEvent(@PathParam("id") Long id, @Valid EventDTO event) {
-        return Response.status(Response.Status.OK).entity(eventService.updateEvent(id, event)).build();
-    }
-
-    @DELETE
-    @Path("/{id}")
-    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
-    public Response deleteEvent(@PathParam("id") Long id) {
-        return Response.status(Response.Status.OK).entity(eventService.deleteEvent(id)).build();
-    }
-
-    @GET
-    @PermitAll
-    @Path("/search")
-    public Response searchEvents(
-            @QueryParam("page") @DefaultValue("0") @Min(0) int page,
+    public PageDTO<EventDTO> listEvents(
+            @QueryParam("page") @DefaultValue("0") @Min(0) @Max(100_000) int page,
             @QueryParam("size") @DefaultValue("20") @Min(1) @Max(100) int size,
-            @QueryParam("search") String search,
+            @QueryParam("search") @Size(max = 200) String search,
             @QueryParam("category") Long categoryId,
-            @QueryParam("tag") String tag) {
-        return Response.status(Response.Status.OK).entity(eventService.getEvents(page, size, search, categoryId, tag)).build();
+            @QueryParam("tag") @Size(max = 128) String tag) {
+        return eventService.getEvents(new EventDAO.Filter(search, categoryId, tag), page, size);
     }
 
     @GET
     @PermitAll
     @Path("/top")
-    public Response listMostViewed(@QueryParam("days") @DefaultValue("30") @Min(30) @Max(60) int lastNDays) {
-        return Response.status(Response.Status.OK).entity(eventService.getTopEvents()).build();
+    public List<RankedEventDTO> listMostViewed(@QueryParam("days") @DefaultValue("30") @Min(1) @Max(60) int days) {
+        return eventService.getMostViewed(days);
     }
 
     @GET
     @PermitAll
     @Path("/most-reacted")
-    public Response listMostReacted() {
-        return Response.status(Response.Status.OK).entity(eventService.getMostReactedEvents()).build();
+    public List<RankedEventDTO> listMostReacted() {
+        return eventService.getMostReacted();
+    }
+
+    @GET
+    @PermitAll
+    @Path("/{id}")
+    public EventDetailsDTO getEvent(@PathParam("id") Long id) {
+        return eventService.getEvent(id);
     }
 
     @GET
     @PermitAll
     @Path("/{id}/similar")
-    public Response getSimilarEvents(@PathParam("id") Long eventId) {
-        List<EventDTO> events = eventService.getSimiralEvents(eventId);
-        System.out.println(events.size() + "HELLO");
-        return Response.status(Response.Status.OK).entity(events).build();
+    public List<EventDTO> getSimilarEvents(@PathParam("id") Long id) {
+        return eventService.getSimilar(id);
     }
 
-    @GET
-    @PermitAll
-    @Path("/{id}/rsvpString")
-    public Response getRSVPBB(@PathParam("id") Long eventId) {
-        return Response.status(Response.Status.OK).entity(eventService.rsvpString(eventId)).build();
+    @POST
+    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
+    public Response createEvent(@Valid @NotNull EventRequestDTO event) {
+        return Response.status(Response.Status.CREATED).entity(eventService.createEvent(event)).build();
+    }
+
+    @PUT
+    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
+    @Path("/{id}")
+    public EventDTO updateEvent(@PathParam("id") Long id, @Valid @NotNull EventRequestDTO event) {
+        return eventService.updateEvent(id, event);
+    }
+
+    @DELETE
+    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
+    @Path("/{id}")
+    public void deleteEvent(@PathParam("id") Long id) {
+        eventService.deleteEvent(id);
     }
 
     @POST
     @PermitAll
-    @Path("/{id}/rsvp")
-    public Response rsvp(@PathParam("id") Long eventId, String email) {
-        if (eventService.rsvpEvent(eventId, email))
-            return Response.status(Response.Status.OK).build();
-        else
-            return Response.status(Response.Status.BAD_REQUEST).build();
+    @Path("/{id}/view")
+    public void viewEvent(@PathParam("id") Long id) {
+        reactionService.viewEvent(id);
+    }
+
+    @PUT
+    @PermitAll
+    @Path("/{id}/reaction")
+    public EventStatsDTO reactToEvent(@PathParam("id") Long id, @Valid @NotNull ReactionDTO reaction) {
+        return reactionService.reactToEvent(id, reaction.reaction());
     }
 
     @POST
     @PermitAll
-    @Path("/{id}/react")
-    public Response reactEvent(@PathParam("id") Long eventId, UserReactionDTO reaction) {
-        return Response.status(Response.Status.OK).entity(eventService.reactEvent(eventId, reaction)).build();
-    }
-
-    @POST
-    @PermitAll
-    @Path("/comments/{id}/react")
-    public Response reactComment(@PathParam("id") Long commentId, UserReaction reaction) {
-        return Response.status(Response.Status.OK).entity(eventService.upsertCommentReaction(commentId, reaction)).build();
+    @Path("/{id}/rsvps")
+    public Response signUp(@PathParam("id") Long id, @Valid @NotNull RsvpRequestDTO rsvp) {
+        return Response.status(Response.Status.CREATED).entity(rsvpService.signUp(id, rsvp.email())).build();
     }
 
     @GET
-    @PermitAll
-    @Path("/comments/{id}")
-    public Response commentStats(@PathParam("id") Long commentId) {
-        return Response.status(Response.Status.OK).entity(eventService.getCommentStats(commentId)).build();
-    }
-
-    @GET
-    @PermitAll
-    @Path("/{id}/comments")
-    public Response listComments(
-            @PathParam("id") Long eventId,
-            @QueryParam("page") @DefaultValue("0") @Min(0) int page,
+    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
+    @Path("/{id}/rsvps")
+    public PageDTO<RsvpDTO> listSignUps(
+            @PathParam("id") Long id,
+            @QueryParam("page") @DefaultValue("0") @Min(0) @Max(100_000) int page,
             @QueryParam("size") @DefaultValue("20") @Min(1) @Max(100) int size) {
-        return Response.status(Response.Status.OK).entity(eventService.getEventComments(eventId, page, size)).build();
+        return rsvpService.getSignUps(id, page, size);
+    }
+
+    @GET
+    @PermitAll
+    @Path("/{id}/comments")
+    public PageDTO<CommentDTO> listComments(
+            @PathParam("id") Long id,
+            @QueryParam("page") @DefaultValue("0") @Min(0) @Max(100_000) int page,
+            @QueryParam("size") @DefaultValue("20") @Min(1) @Max(100) int size) {
+        return commentService.getComments(id, page, size);
     }
 
     @POST
     @PermitAll
     @Path("/{id}/comments")
-    public Response addComment(@PathParam("id") Long eventId, @Valid CommentDTO comment) {
-        return Response.status(Response.Status.OK).entity(eventService.createEventComment(eventId, comment)).build();
-    }
-
-    @POST
-    @PermitAll
-    @Path("/{eventId}/comments")
-    public Response createComment(@PathParam("eventId") Long eventId, @Valid CommentDTO commentDTO) {
-        return Response.status(Response.Status.OK).entity(eventService.createEventComment(eventId, commentDTO)).build();
+    public Response addComment(@PathParam("id") Long id, @Valid @NotNull CommentRequestDTO comment) {
+        return Response.status(Response.Status.CREATED).entity(commentService.addComment(id, comment)).build();
     }
 }

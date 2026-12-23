@@ -2,76 +2,54 @@ package com.example.eventplatform.api;
 
 import com.example.eventplatform.model.dto.UserDTO;
 import com.example.eventplatform.model.dto.UserLoginDTO;
+import com.example.eventplatform.model.entity.RegisteredUser;
+import com.example.eventplatform.security.Cookies;
+import com.example.eventplatform.security.CurrentUser;
 import com.example.eventplatform.services.AuthService;
-import com.example.eventplatform.utils.JwtUtils;
 import jakarta.annotation.security.PermitAll;
-import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.ws.rs.*;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
-
 
 @Path("/auth")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class AuthResource {
-
     @Inject
-    private AuthService authService;
+    AuthService authService;
+    @Inject
+    CurrentUser currentUser;
+    @Inject
+    Cookies cookies;
 
     @GET
     @PermitAll
-    public Response getInfo() {
-        UserDTO user = authService.getCurrentUser();
-        user.setPassword(null);
-        return Response.status(Response.Status.OK).entity(user).build();
+    public UserDTO getInfo() {
+        RegisteredUser user = currentUser.getRegistered();
+        return user == null ? UserDTO.ANONYMOUS : UserDTO.fromEntity(user);
     }
 
     @POST
     @PermitAll
     @Path("/login")
-    public Response login(@Valid UserLoginDTO userLoginDTO) {
-        String jwt = authService.returnJWTLogin(userLoginDTO);
-        if (jwt == null) {
-            return Response.status(Response.Status.UNAUTHORIZED).build();
-        }
-
-        int maxAgeSeconds = (int) JwtUtils.TOKEN_LIFETIME.getSeconds();
-
-        NewCookie jwtCookie = new NewCookie.Builder("Authorization")
-                .value("Bearer " + jwt)
-                .path("/")
-                .sameSite(NewCookie.SameSite.LAX)
-                .httpOnly(true)
-                .maxAge(maxAgeSeconds)
-                .build();
-
-        return Response
-                .ok()
-                .header("Authorization", "Bearer " + jwt)
-                .cookie(jwtCookie)
-                .build();
+    public Response login(@Valid @NotNull UserLoginDTO login, @Context HttpServletRequest request) {
+        RegisteredUser user = authService.login(login, request.getRemoteAddr());
+        return Response.ok(UserDTO.fromEntity(user)).cookie(cookies.login(user)).build();
     }
 
-
     @POST
-    @RolesAllowed({"ADMIN", "EVENT_CREATOR"})
+    @PermitAll
     @Path("/logout")
     public Response logout() {
-        NewCookie jwtCookie = new NewCookie.Builder("Authorization")
-                .value("")
-                .path("/")
-                .sameSite(NewCookie.SameSite.LAX)
-                .httpOnly(true)
-                .maxAge(0)
-                .build();
-
-        return Response
-                .ok()
-                .cookie(jwtCookie)
-                .build();
+        return Response.noContent().cookie(cookies.removed(Cookies.LOGIN)).build();
     }
 }

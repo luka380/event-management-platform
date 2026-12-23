@@ -6,12 +6,9 @@
 
     <persistence-unit name="myPU" transaction-type="JTA">
         <jta-data-source>java:jboss/datasources/PostgresDS</jta-data-source>
+        <!-- Flyway owns the schema, see db/migration and config/StartupTasks. -->
         <properties>
-            <property name="hibernate.dialect" value="org.hibernate.dialect.PostgreSQLDialect"/>
-            <property name="hibernate.hbm2ddl.auto" value="update"/>
-            <property name="hibernate.show_sql" value="false"/>
-            <property name="hibernate.format_sql" value="true"/>
-            <property name="hibernate.highlight_sql" value="true"/>
+            <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
         </properties>
     </persistence-unit>
 </persistence>

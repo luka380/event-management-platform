@@ -1,195 +1,159 @@
 package com.example.eventplatform.services;
 
-import com.example.eventplatform.dao.*;
-import com.example.eventplatform.model.dto.*;
+import com.example.eventplatform.config.AppConfig;
+import com.example.eventplatform.dao.CategoryDAO;
+import com.example.eventplatform.dao.EventDAO;
+import com.example.eventplatform.dao.RSVPDAO;
+import com.example.eventplatform.dao.RedisDAO;
+import com.example.eventplatform.dao.UserEventTrackingDAO;
+import com.example.eventplatform.dao.UsersDAO;
+import com.example.eventplatform.errors.ApiException;
+import com.example.eventplatform.errors.ErrorCode;
+import com.example.eventplatform.model.dto.EventDTO;
+import com.example.eventplatform.model.dto.EventDetailsDTO;
+import com.example.eventplatform.model.dto.EventRequestDTO;
+import com.example.eventplatform.model.dto.PageDTO;
+import com.example.eventplatform.model.dto.RankedEventDTO;
+import com.example.eventplatform.model.entity.Category;
 import com.example.eventplatform.model.entity.Event;
-import com.example.eventplatform.model.entity.RSVP;
+import com.example.eventplatform.model.entity.Tags;
 import com.example.eventplatform.model.entity.UserReaction;
-import com.example.eventplatform.security.AppSecurityContext;
-import com.example.eventplatform.utils.CurrentUser;
+import com.example.eventplatform.security.CurrentUser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.SecurityContext;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
 
 @ApplicationScoped
+@Transactional
 public class EventService {
-    @Inject
-    private EventDAO eventDAO;
-    @Inject
-    private UserEventTrackingDAO userEventTrackingDAO;
-    @Inject
-    private CommentDAO commentDAO;
-    @Inject
-    private RedisDAO redisDAO;
-    @Inject
-    private RSVPDAO rsvpDAO;
-    @Inject
-    private UserCommentTrackingDAO userCommentTrackingDAO;
-    @Inject
-    private CurrentUser currentUser;
+    private static final int MOST_VIEWED = 10;
+    private static final int MOST_REACTED = 3;
+    private static final int SIMILAR = 3;
 
-    public List<EventDTO> getEvents(int page, int size, String search, Long categoryId, String tag) {
-        return eventDAO.getEventsBySearchCategoryIdTag(page, size, search, categoryId, tag).stream().map(EventDTO::fromEntity).collect(Collectors.toList());
+    @Inject
+    EventDAO eventDAO;
+    @Inject
+    CategoryDAO categoryDAO;
+    @Inject
+    UsersDAO usersDAO;
+    @Inject
+    RSVPDAO rsvpDAO;
+    @Inject
+    UserEventTrackingDAO trackingDAO;
+    @Inject
+    RedisDAO redisDAO;
+    @Inject
+    EventAccess access;
+    @Inject
+    CurrentUser currentUser;
+    @Inject
+    AppConfig config;
+    @Inject
+    jakarta.enterprise.event.Event<RedisDAO.EventChanged> changes;
+
+    public PageDTO<EventDTO> getEvents(EventDAO.Filter filter, int page, int size) {
+        return new PageDTO<>(toDTOs(eventDAO.search(filter, page, size)), eventDAO.count(filter), page, size);
     }
 
-    public List<EventDTO> getEvents(int page, int size) {
-        return getEvents(page, size, null, null, null);
+    public PageDTO<EventDTO> getCategoryEvents(Long categoryId, int page, int size) {
+        requireCategory(categoryId);
+        return getEvents(new EventDAO.Filter(null, categoryId, null), page, size);
     }
 
-    @Transactional
-    public EventDTO createEvent(EventDTO event) {
-        event.setCreatedAt(LocalDateTime.now());
-        event.setAuthor(currentUser.get());
-        return EventDTO.fromEntity(eventDAO.insert(event.toEntity()));
+    public EventDetailsDTO getEvent(Long id) {
+        Event event = access.find(id);
+        Long userId = currentUser.getId();
+        return new EventDetailsDTO(EventDTO.fromEntity(event),
+                redisDAO.getStats(id, () -> trackingDAO.getStats(id)),
+                rsvpDAO.countByEvent(id),
+                hasStarted(event),
+                userId == null ? UserReaction.NO_ACTION : trackingDAO.getReaction(id, userId));
     }
 
-    @Transactional
-    public EventDTO updateEvent(Long id, EventDTO event) {
-        event.setId(id);
-        event.setCreatedAt(getEvent(id, currentUser.get().getId()).getCreatedAt());
-        event.setAuthor(currentUser.get());
-        return EventDTO.fromEntity(eventDAO.update(event.toEntity()));
+    public EventDTO createEvent(EventRequestDTO request) {
+        requireFuture(request.startsAt());
+        Event event = new Event();
+        event.setCreatedAt(Instant.now());
+        event.setAuthor(usersDAO.findRegistered(currentUser.requireRegistered().getId())
+                .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED)));
+        apply(request, event);
+        return EventDTO.fromEntity(eventDAO.insert(event));
     }
 
-    @Transactional
-    private EventDTO getEvent(Long eventId, Long userId) {
-        EventDTO event = EventDTO.fromEntity(eventDAO.findById(eventId));
-        if (event == null)
-            return null;
-
-        event.userStatus = userEventTrackingDAO.getUserEventStatus(userId, eventId);
-        EventStatsDTO stats = redisDAO.getEventStats(eventId);
-        if (stats != null) {
-            System.out.println("Cache HIT!");
-            event.eventStatus = stats;
-            return event;
+    /** The author stays the same when an administrator edits somebody else's event. */
+    public EventDTO updateEvent(Long id, EventRequestDTO request) {
+        Event event = access.requireManager(access.findAndLock(id));
+        if (!event.getStartsAt().equals(request.startsAt())) {
+            requireFuture(request.startsAt());
         }
-
-        System.out.println("Cache MISS!");
-        stats = userEventTrackingDAO.getEventStats(eventId);
-        event.eventStatus = stats;
-
-        redisDAO.cacheEventStats(eventId, stats);
-        return event;
+        if (request.maxCapacity() != null && request.maxCapacity() < rsvpDAO.countByEvent(id)) {
+            throw new ApiException(ErrorCode.CAPACITY_TOO_LOW);
+        }
+        apply(request, event);
+        return EventDTO.fromEntity(event);
     }
 
-    @Transactional
-    public EventDTO deleteEvent(Long id) {
-        return EventDTO.fromEntity(eventDAO.delete(id));
+    /** Also deletes the comments, sign-ups, views and reactions. */
+    public void deleteEvent(Long id) {
+        eventDAO.delete(access.requireManager(access.find(id)));
+        changes.fire(new RedisDAO.EventChanged(id));
     }
 
-    public List<CommentDTO> getEventComments(Long eventId, int page, int size) {
-        return commentDAO.findByEventId(eventId).stream().map(CommentDTO::fromEntity).collect(Collectors.toList());
+    public List<RankedEventDTO> getMostViewed(int days) {
+        return ranked(redisDAO.getRanking("most-viewed:" + days,
+                () -> trackingDAO.getMostViewed(Instant.now().minus(Duration.ofDays(days)), MOST_VIEWED)));
     }
 
-    @Transactional
-    public CommentDTO createEventComment(Long eventId, CommentDTO commentDTO) {
-        commentDTO.setCreatedAt(LocalDateTime.now());
-        commentDTO.setEventId(eventId);
-        redisDAO.cacheEventStats(eventId, userEventTrackingDAO.getEventStats(eventId));
-        return CommentDTO.fromEntity(commentDAO.insert(commentDTO.toEntity()));
+    public List<RankedEventDTO> getMostReacted() {
+        return ranked(redisDAO.getRanking("most-reacted", () -> trackingDAO.getMostReacted(MOST_REACTED)));
     }
 
-    @Transactional
-    public List<EventDTO> getTopEvents() {
-        List<EventDTO> cachedEvents = redisDAO.getTopViewedEvents(100).stream()
-                .map(id -> eventDAO.findById(id))
-                .map(EventDTO::fromEntity)
+    public List<EventDTO> getSimilar(Long id) {
+        access.find(id);
+        return toDTOs(eventDAO.findSimilar(id, SIMILAR));
+    }
+
+    boolean hasStarted(Event event) {
+        return !event.getStartsAt().isAfter(now());
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(config.getEventTimeZone());
+    }
+
+    private void requireFuture(LocalDateTime startsAt) {
+        if (!startsAt.isAfter(now())) {
+            throw new ApiException(ErrorCode.START_IN_PAST, Map.of("startsAt", "must be in the future"));
+        }
+    }
+
+    private void apply(EventRequestDTO request, Event event) {
+        event.setTitle(request.title().strip());
+        event.setDescription(request.description().strip());
+        event.setStartsAt(request.startsAt());
+        event.setLocation(request.location().strip());
+        event.setMaxOccupants(request.maxCapacity());
+        event.setCategory(requireCategory(request.categoryId()));
+        event.setTags(Tags.normalize(request.tags()));
+    }
+
+    private Category requireCategory(Long id) {
+        return categoryDAO.findById(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+    }
+
+    private List<RankedEventDTO> ranked(Map<Long, Long> ranking) {
+        return eventDAO.findByIds(List.copyOf(ranking.keySet())).stream()
+                .map(event -> new RankedEventDTO(EventDTO.fromEntity(event), ranking.get(event.getId())))
                 .toList();
-
-        if (cachedEvents.isEmpty()) {
-            System.out.println("Cache MISS! TopViewedEvents");
-            List<EventDTO> dbEvents = eventDAO.getTopViewedEvents(0, 100, LocalDateTime.now().minusDays(30)).stream().map(EventDTO::fromEntity).toList();
-            dbEvents.forEach(event -> redisDAO.cacheEventStats(event.getId(), userEventTrackingDAO.getEventStats(event.getId())));
-            return dbEvents;
-        } else {
-            System.out.println("Cache HIT! TopViewedEvents");
-            return cachedEvents;
-        }
     }
 
-    public EventDTO getEvent(Long id) {
-        return getEvent(id, currentUser.get().getId());
-    }
-
-    @Transactional
-    public List<EventDTO> getMostReactedEvents() {
-        List<EventDTO> cachedEvents = redisDAO.getTopReactedEvents(10).stream()
-                .map(id -> eventDAO.findById(id))
-                .map(EventDTO::fromEntity)
-                .toList();
-
-        if (cachedEvents.isEmpty()) {
-            System.out.println("Cache MISS! TopReactedEvents");
-            List<EventDTO> dbEvents = eventDAO.getTopReactedEvents(0, 100).stream().map(EventDTO::fromEntity).toList();
-            dbEvents.forEach(event -> redisDAO.cacheEventStats(event.getId(), userEventTrackingDAO.getEventStats(event.getId())));
-            return dbEvents;
-        } else {
-            System.out.println("Cache HIT! TopReactedEvents");
-            return cachedEvents;
-        }
-    }
-
-    public List<EventDTO> getSimiralEvents(Long eventId) {
-        EventDTO event = getEvent(eventId, currentUser.get().getId());
-        String tag = event.getTags().getFirst();
-        return getEvents(0, 5, null, null, tag);
-    }
-
-    @Transactional
-    public Boolean rsvpEvent(Long eventId, String email) {
-        int count = rsvpDAO.getCount(eventId);
-        Event ev = eventDAO.findById(eventId);
-        if (ev.getMaxOccupants() > count) {
-            RSVP rsvp = new RSVP();
-            rsvp.setEvent(ev);
-            rsvp.setCombinedKey(new RSVP.CombinedKey(email, eventId));
-            rsvpDAO.insert(rsvp);
-            return true;
-        } else
-            return false;
-    }
-
-    public String rsvpString(Long eventId) {
-        int count = rsvpDAO.getCount(eventId);
-        Event ev = eventDAO.findById(eventId);
-
-        if (ev.getMaxOccupants() == 0)
-            return "";
-        return count + "/" + ev.getMaxOccupants();
-    }
-
-    @Transactional
-    public String reactEvent(Long eventId, UserReactionDTO reaction) {
-        UserEventStatusDTO status = userEventTrackingDAO.getUserEventStatus(currentUser.get().getId(), eventId);
-        if (status.getReaction().getReaction() == UserReactionDTO.UserReactionDTOEnum.NO_VIEW)
-            redisDAO.incrementView(eventId);
-        if (status.getReaction().getReaction() == reaction.getReaction())
-            return "";
-        switch (status.getReaction().getReaction()) {
-            case LIKE -> redisDAO.decrementLike(eventId);
-            case DISLIKE -> redisDAO.decrementDislike(eventId);
-        }
-        switch (reaction.getReaction()) {
-            case LIKE -> redisDAO.incrementLike(eventId);
-            case DISLIKE -> redisDAO.incrementDislike(eventId);
-        }
-
-        userEventTrackingDAO.upsertReaction(eventId, currentUser.get().getId(), reaction.toUserReaction());
-        return "";
-    }
-
-    public UserReaction upsertCommentReaction(Long commentId, UserReaction type) {
-        return userCommentTrackingDAO.upsertCommentReaction(currentUser.get().getId(), commentId, type);
-    }
-
-    public CommentStats getCommentStats(Long commentId){
-        return userCommentTrackingDAO.getCommentStats(commentId, currentUser.get().getId());
+    private static List<EventDTO> toDTOs(List<Event> events) {
+        return events.stream().map(EventDTO::fromEntity).toList();
     }
 }

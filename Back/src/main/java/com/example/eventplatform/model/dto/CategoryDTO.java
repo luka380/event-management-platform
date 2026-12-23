@@ -2,39 +2,14 @@ package com.example.eventplatform.model.dto;
 
 import com.example.eventplatform.model.entity.Category;
 import jakarta.validation.constraints.NotBlank;
-import lombok.*;
+import jakarta.validation.constraints.Size;
 
-@Getter
-@Setter
-@AllArgsConstructor
-@NoArgsConstructor
-@Data
-public class CategoryDTO {
-    private long id;
-    @NotBlank(message = "Name is required")
-    private String name;
-    @NotBlank(message = "Description is required")
-    private String description;
-
-    public CategoryDTO(long id) {
-        this.id = id;
-    }
+public record CategoryDTO(
+        Long id,
+        @NotBlank @Size(max = 100) String name,
+        @NotBlank @Size(max = 1000) String description) {
 
     public static CategoryDTO fromEntity(Category category) {
-        if (category == null) return null;
-        CategoryDTO dto = new CategoryDTO();
-        dto.id = category.getId();
-        dto.name = category.getName();
-        dto.description = category.getDescription();
-        return dto;
-    }
-
-    public Category toEntity() {
-        Category entity = new Category();
-        entity.setId(this.id);
-        entity.setName(this.name);
-        entity.setDescription(this.description);
-        return entity;
+        return new CategoryDTO(category.getId(), category.getName(), category.getDescription());
     }
 }
-

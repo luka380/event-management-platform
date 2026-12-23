@@ -3,46 +3,32 @@ package com.example.eventplatform.config;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
-import org.apache.commons.pool2.impl.GenericObjectPoolConfig;
-import redis.clients.jedis.*;
-import redis.clients.jedis.args.FlushMode;
+import jakarta.inject.Singleton;
+import redis.clients.jedis.DefaultJedisClientConfig;
+import redis.clients.jedis.HostAndPort;
+import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.UnifiedJedis;
 
-import java.time.Duration;
-
+/** The pooled Redis connection. The application only touches keys that start with "event-platform:". */
 @ApplicationScoped
 public class RedisProducer {
-
-    private static final GenericObjectPoolConfig<Jedis> poolCfg = new GenericObjectPoolConfig<>();
-
-    static {
-        poolCfg.setMaxTotal(64);
-        poolCfg.setMaxIdle(16);
-        poolCfg.setMinIdle(1);
-
-        poolCfg.setTestOnCreate(true);
-        poolCfg.setTestOnBorrow(true);
-        poolCfg.setTestWhileIdle(true);
-
-        poolCfg.setTimeBetweenEvictionRuns(Duration.ofSeconds(60));
-        poolCfg.setMinEvictableIdleTime(Duration.ofSeconds(120));
-    }
-
-    private final JedisClientConfig clientCfg = DefaultJedisClientConfig.builder()
-            .connectionTimeoutMillis(3000)
-            .socketTimeoutMillis(3000)
-            .clientName("raf")
-            .build();
-    private final JedisPool pool = new JedisPool(poolCfg, new HostAndPort("localhost", 6379), clientCfg);
+    private static final int TIMEOUT_MILLIS = 2000;
 
     @Produces
-    public JedisPool produceJedisPool() {
-        try (Jedis jedis = pool.getResource()) {
-            jedis.flushAll(FlushMode.SYNC);
-        }
-        return pool;
+    @Singleton
+    public UnifiedJedis connect(AppConfig config) {
+        return RedisClient.builder()
+                .hostAndPort(new HostAndPort(config.getRedisHost(), config.getRedisPort()))
+                .clientConfig(DefaultJedisClientConfig.builder()
+                        .password(config.getRedisPassword())
+                        .connectionTimeoutMillis(TIMEOUT_MILLIS)
+                        .socketTimeoutMillis(TIMEOUT_MILLIS)
+                        .clientName("event-platform")
+                        .build())
+                .build();
     }
 
-    public void close(@Disposes JedisPool jedisPool) {
-        jedisPool.close();
+    public void close(@Disposes UnifiedJedis redis) {
+        redis.close();
     }
 }

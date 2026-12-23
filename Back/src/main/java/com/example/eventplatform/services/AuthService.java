@@ -1,54 +1,39 @@
 package com.example.eventplatform.services;
 
-import com.example.eventplatform.model.dto.UserDTO;
+import com.example.eventplatform.dao.UsersDAO;
+import com.example.eventplatform.errors.ApiException;
+import com.example.eventplatform.errors.ErrorCode;
 import com.example.eventplatform.model.dto.UserLoginDTO;
-import com.example.eventplatform.model.entity.UserStatus;
-import com.example.eventplatform.security.AppSecurityContext;
-import com.example.eventplatform.utils.CurrentUser;
-import com.example.eventplatform.utils.JwtUtils;
+import com.example.eventplatform.model.entity.RegisteredUser;
+import com.example.eventplatform.security.LoginLimiter;
+import com.example.eventplatform.security.PasswordHasher;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.SecurityContext;
-
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Objects;
+import jakarta.transaction.Transactional;
 
 @ApplicationScoped
 public class AuthService {
     @Inject
-    private UserService userService;
+    UsersDAO usersDAO;
     @Inject
-    private CurrentUser currentUser;
+    LoginLimiter limiter;
 
-
-    public String returnJWTLogin(UserLoginDTO userLoginDTO) {
-        UserDTO userDTO = userService.getUserByEmail(userLoginDTO.getEmail());
-
-        if (userDTO == null || userDTO.getUserStatus() != UserStatus.ACTIVE || userDTO.getPassword() == null
-                || !Objects.equals(hashPassword(userLoginDTO.getPassword(), "salty"), userDTO.getPassword())) {
-            return null;
+    /** @param address where the attempt came from, used to limit how many there can be */
+    @Transactional
+    public RegisteredUser login(UserLoginDTO login, String address) {
+        limiter.countAttempt(login.email(), address);
+        RegisteredUser user = usersDAO.findByEmail(login.email()).orElse(null);
+        if (!PasswordHasher.matches(login.password(), user == null ? null : user.getPasswordHash())) {
+            throw new ApiException(ErrorCode.BAD_CREDENTIALS);
         }
-
-        return JwtUtils.generateToken(userDTO);
-    }
-
-    public Long hashPassword(String password, String salt) {
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest((password + salt).getBytes());
-            long result = 0;
-            for (int i = 0; i < 8; i++) {
-                result = (result << 8) | (digest[i] & 0xFF);
-            }
-            return result;
-        } catch (NoSuchAlgorithmException e) {
-            return null;
+        limiter.loginSucceeded(login.email(), address);
+        // Only somebody who knows the password learns that the account is deactivated.
+        if (!user.isActive()) {
+            throw new ApiException(ErrorCode.ACCOUNT_INACTIVE);
         }
-    }
-
-    public UserDTO getCurrentUser() {
-        return currentUser.get();
+        if (PasswordHasher.isLegacy(user.getPasswordHash())) {
+            user.setPasswordHash(PasswordHasher.hash(login.password()));
+        }
+        return user;
     }
 }

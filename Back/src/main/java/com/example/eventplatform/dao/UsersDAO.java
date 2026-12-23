@@ -1,31 +1,48 @@
 package com.example.eventplatform.dao;
 
+import com.example.eventplatform.model.entity.AnonymousUser;
 import com.example.eventplatform.model.entity.BaseUser;
 import com.example.eventplatform.model.entity.RegisteredUser;
-import jakarta.ejb.Stateless;
-import jakarta.validation.constraints.NotBlank;
+import com.example.eventplatform.model.entity.UserStatus;
+import com.example.eventplatform.model.entity.UserType;
+import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.List;
+import java.util.Optional;
 
-
-@Stateless
+@ApplicationScoped
 public class UsersDAO extends SimpleAbstractDAO<BaseUser, Long> {
-
-    protected UsersDAO() {
+    public UsersDAO() {
         super(BaseUser.class);
     }
 
-    public BaseUser findByEmail(@NotBlank(message = "Email is required") String email) {
-        return em.createQuery("SELECT u FROM RegisteredUser u WHERE u.email = :email", RegisteredUser.class)
-                .setParameter("email", email)
-                .getSingleResult();
+    public Optional<RegisteredUser> findRegistered(Long id) {
+        return Optional.ofNullable(em.find(RegisteredUser.class, id));
     }
 
-    public List<BaseUser> getUsers(int page, int size) {
-        return em.createQuery("SELECT u FROM BaseUser u ORDER BY u.id", BaseUser.class)
-                .setFirstResult(page * size)
-                .setMaxResults(size)
-                .getResultList();
+    public Optional<AnonymousUser> findVisitor(Long id) {
+        return Optional.ofNullable(em.find(AnonymousUser.class, id));
+    }
+
+    public Optional<RegisteredUser> findByEmail(String email) {
+        return em.createQuery("SELECT u FROM RegisteredUser u WHERE u.email = :email", RegisteredUser.class)
+                .setParameter("email", RegisteredUser.normalizeEmail(email))
+                .getResultStream().findFirst();
+    }
+
+    public List<RegisteredUser> getRegistered(int page, int size) {
+        return page(em.createQuery("SELECT u FROM RegisteredUser u ORDER BY u.id", RegisteredUser.class), page, size);
+    }
+
+    public long countRegistered() {
+        return em.createQuery("SELECT COUNT(u) FROM RegisteredUser u", Long.class).getSingleResult();
+    }
+
+    public boolean activeAdminExists() {
+        return em.createQuery("SELECT COUNT(u) FROM RegisteredUser u WHERE u.userType = :type "
+                        + "AND u.userStatus = :status", Long.class)
+                .setParameter("type", UserType.ADMIN)
+                .setParameter("status", UserStatus.ACTIVE)
+                .getSingleResult() > 0;
     }
 }
-

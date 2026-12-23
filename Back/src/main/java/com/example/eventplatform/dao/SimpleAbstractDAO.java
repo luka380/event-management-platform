@@ -1,12 +1,15 @@
 package com.example.eventplatform.dao;
 
-import jakarta.ejb.Stateless;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
 
-@Stateless
+import java.util.List;
+import java.util.Optional;
+
 public abstract class SimpleAbstractDAO<E, K> {
     private final Class<E> entityClass;
+
     @PersistenceContext(unitName = "myPU")
     protected EntityManager em;
 
@@ -19,18 +22,15 @@ public abstract class SimpleAbstractDAO<E, K> {
         return entity;
     }
 
-    public E update(E entity) {
-        return em.merge(entity);
+    public void delete(E entity) {
+        em.remove(entity);
     }
 
-    public E delete(K id) {
-        E entity = em.find(entityClass, id);
-        if (entity != null) em.remove(entity);
-        return entity;
+    public Optional<E> findById(K id) {
+        return Optional.ofNullable(em.find(entityClass, id));
     }
 
-    public E findById(K id) {
-        return em.find(entityClass, id);
+    protected static <T> List<T> page(TypedQuery<T> query, int page, int size) {
+        return query.setFirstResult(Math.multiplyExact(page, size)).setMaxResults(size).getResultList();
     }
 }
-

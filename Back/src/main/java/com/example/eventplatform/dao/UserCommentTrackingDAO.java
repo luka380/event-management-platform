@@ -1,36 +1,53 @@
 package com.example.eventplatform.dao;
 
-import com.example.eventplatform.model.dto.CommentStats;
-import com.example.eventplatform.model.entity.*;
-import jakarta.ejb.Stateless;
+import com.example.eventplatform.model.dto.ReactionCountDTO;
+import com.example.eventplatform.model.entity.UserCommentTracking;
+import com.example.eventplatform.model.entity.UserReaction;
+import jakarta.enterprise.context.ApplicationScoped;
 
-@Stateless
-public class UserCommentTrackingDAO extends SimpleAbstractDAO<UserCommentTracking, UserCommentTracking.CombinedKey>{
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-    protected UserCommentTrackingDAO() {
+@ApplicationScoped
+public class UserCommentTrackingDAO extends SimpleAbstractDAO<UserCommentTracking, UserCommentTracking.CombinedKey> {
+    public UserCommentTrackingDAO() {
         super(UserCommentTracking.class);
     }
 
-    public UserReaction upsertCommentReaction(Long userId, Long commentId, UserReaction type) {
-        UserCommentTracking uct = new UserCommentTracking();
-        uct.setCombinedKey(new UserCommentTracking.CombinedKey(userId, commentId));
-        uct.setComment(em.getReference(Comment.class, commentId));
-        uct.setUser(em.getReference(RegisteredUser.class, userId));
-        uct.setReaction(type);
-        return em.merge(uct).getReaction();
-    }
-
-    public CommentStats getCommentStats(Long commentId, Long userId){
-        CommentStats stats = em.createQuery("SELECT " +
-                "SUM(CASE WHEN uct.reaction = 'LIKE' THEN 1 ELSE 0 END) as likes, " +
-                "SUM(CASE WHEN uct.reaction = 'DISLIKE' THEN 1 ELSE 0 END) as dislikes, " +
-                "CASE WHEN SUM(CASE WHEN (uct.user.id = :userId AND uct.reaction = 'LIKE') THEN 1 ELSE 0 END) > 0 THEN TRUE ELSE FALSE END as isLiked, " +
-                "CASE WHEN SUM(CASE WHEN (uct.user.id = :userId AND uct.reaction = 'DISLIKE') THEN 1 ELSE 0 END) > 0 THEN TRUE ELSE FALSE END as isDisliked " +
-                "FROM UserCommentTracking uct " +
-                "WHERE uct.combinedKey.commentId = :commentId", CommentStats.class)
+    public void setReaction(Long commentId, Long userId, UserReaction reaction) {
+        em.createNativeQuery("INSERT INTO usercommenttracking (comment_id, user_id, reaction) "
+                        + "VALUES (:commentId, :userId, :reaction) "
+                        + "ON CONFLICT (comment_id, user_id) DO UPDATE SET reaction = excluded.reaction")
                 .setParameter("commentId", commentId)
                 .setParameter("userId", userId)
-                .getSingleResult();
-        return stats;
+                .setParameter("reaction", reaction.name())
+                .executeUpdate();
+    }
+
+    /**
+     * Counts the reactions of several comments with one query. Comments without any are missing from the result.
+     *
+     * @param userId whose own reaction to report, or null for a visitor who has none yet
+     */
+    public Map<Long, ReactionCountDTO> getReactions(List<Long> commentIds, Long userId) {
+        Map<Long, ReactionCountDTO> counts = new HashMap<>();
+        if (commentIds.isEmpty()) {
+            return counts;
+        }
+        List<Object[]> rows = em.createQuery("SELECT t.combinedKey.commentId, "
+                        + "SUM(CASE WHEN t.reaction = LIKE THEN 1 ELSE 0 END), "
+                        + "SUM(CASE WHEN t.reaction = DISLIKE THEN 1 ELSE 0 END), "
+                        + "MAX(CASE WHEN t.combinedKey.userId = :userId THEN CAST(t.reaction AS String) END) "
+                        + "FROM UserCommentTracking t WHERE t.combinedKey.commentId IN :ids "
+                        + "GROUP BY t.combinedKey.commentId", Object[].class)
+                .setParameter("ids", commentIds)
+                .setParameter("userId", userId == null ? -1L : userId)
+                .getResultList();
+        for (Object[] row : rows) {
+            UserReaction own = row[3] == null ? UserReaction.NO_ACTION : UserReaction.valueOf((String) row[3]);
+            counts.put((Long) row[0], new ReactionCountDTO((Long) row[1], (Long) row[2], own));
+        }
+        return counts;
     }
 }

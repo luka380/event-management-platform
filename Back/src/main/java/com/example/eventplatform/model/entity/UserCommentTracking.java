@@ -1,44 +1,41 @@
 package com.example.eventplatform.model.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
+/** One row per visitor and comment they reacted to. */
 @Getter
-@Setter
-@AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table
 public class UserCommentTracking {
     @EmbeddedId
-    private UserCommentTracking.CombinedKey combinedKey;
-    @ManyToOne
+    private CombinedKey combinedKey;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @MapsId("commentId")
-    @OnDelete(action = OnDeleteAction.CASCADE)
     private Comment comment;
-    @ManyToOne
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @MapsId("userId")
-    @OnDelete(action = OnDeleteAction.CASCADE)
     private BaseUser user;
+
+    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private UserReaction reaction;
 
+
+    @EqualsAndHashCode
+    @NoArgsConstructor
     @Embeddable
     public static class CombinedKey {
-        private long userId;
-        private long commentId;
+        private Long userId;
+        private Long commentId;
 
-        public CombinedKey(long userId, long commentId) {
+        public CombinedKey(Long userId, Long commentId) {
             this.userId = userId;
             this.commentId = commentId;
-        }
-
-        public CombinedKey() {
         }
     }
 }

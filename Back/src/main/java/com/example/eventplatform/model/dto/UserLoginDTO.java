@@ -1,16 +1,7 @@
 package com.example.eventplatform.model.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import lombok.*;
+import jakarta.validation.constraints.Size;
 
-@Getter
-@Setter
-@AllArgsConstructor
-@NoArgsConstructor
-@Data
-public class UserLoginDTO {
-    @NotBlank(message = "Email is required")
-    private String email;
-    @NotBlank(message = "Password is required")
-    private String password;
+public record UserLoginDTO(@NotBlank @Size(max = 255) String email, @NotBlank @Size(max = 1000) String password) {
 }
