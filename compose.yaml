@@ -1,0 +1,70 @@
+# Starts everything: docker compose up --build --wait
+name: event-platform
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: events
+      POSTGRES_USER: events
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U events -d events
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Holds only counters and cached numbers, so nothing is written to disk.
+  redis:
+    image: redis:8.2-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set it in .env}
+    command: sh -c 'exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory 128mb --maxmemory-policy volatile-ttl'
+    healthcheck:
+      test: REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build: Back
+    environment:
+      DB_HOST: db
+      DB_NAME: events
+      DB_USER: events
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set it in .env}
+      JWT_SECRET: ${JWT_SECRET:?set it in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set it in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set it in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      EVENT_TIME_ZONE: ${EVENT_TIME_ZONE:-Europe/Belgrade}
+      DEMO_DATA: ${DEMO_DATA:-false}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: curl -fsS -o /dev/null http://127.0.0.1:8080/api/health
+      interval: 5s
+      start_period: 90s
+      retries: 6
+    restart: on-failure:3
+
+  web:
+    build: Front
+    ports:
+      - "${WEB_ADDRESS:-127.0.0.1}:${WEB_PORT:-8088}:8080"
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8080/
+      interval: 5s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  db-data:

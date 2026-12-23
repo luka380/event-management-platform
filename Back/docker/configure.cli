@@ -1,0 +1,12 @@
+# Runs once, while the image is built. The ${env...} values are read at every start.
+embed-server --server-config=standalone.xml --std-out=echo
+
+module add --name=org.postgresql --resources=/tmp/postgresql.jar --dependencies=java.sql,java.naming,jakarta.transaction.api
+/subsystem=datasources/jdbc-driver=postgresql:add(driver-name=postgresql, driver-module-name=org.postgresql)
+data-source add --name=PostgresDS --jndi-name=java:jboss/datasources/PostgresDS --driver-name=postgresql --connection-url=jdbc:postgresql://${env.DB_HOST}:${env.DB_PORT:5432}/${env.DB_NAME} --user-name=${env.DB_USER} --password=${env.DB_PASSWORD} --max-pool-size=20 --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker --validate-on-match=true --background-validation=false
+
+# nginx is the only client and passes on the address of the visitor.
+/subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=proxy-address-forwarding, value=true)
+/subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=max-post-size, value=1048576)
+
+stop-embedded-server

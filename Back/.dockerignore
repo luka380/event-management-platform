@@ -1,0 +1,6 @@
+*
+!pom.xml
+!src
+!docker
+!target/event-platform.war
+!target/driver
