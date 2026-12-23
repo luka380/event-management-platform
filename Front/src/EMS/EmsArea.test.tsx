@@ -52,6 +52,11 @@ describe("events", () => {
         show("/ems/events/5/edit", creator);
         const capacity = await screen.findByLabelText("Kapacitet");
         await userEvent.clear(capacity);
+        await userEvent.type(capacity, "0");
+        await userEvent.click(screen.getByRole("button", {name: "Sačuvaj"}));
+        expect(capacity).toHaveProperty("validationMessage", "Najmanji dozvoljen broj je 1.");
+        expect(changes(calls)).toEqual([]);
+        await userEvent.clear(capacity);
         await userEvent.type(capacity, "2");
         await userEvent.click(screen.getByRole("button", {name: "Sačuvaj"}));
         expect(changes(calls)[0].body).toMatchObject({startsAt: event.startsAt, maxCapacity: 2, tags: ["web"]});
@@ -133,6 +138,21 @@ describe("users", () => {
         await userEvent.click(screen.getByRole("button", {name: "Sačuvaj"}));
         expect(changes(calls)[0].body).toMatchObject({password: null, userType: "ADMIN"});
         expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it("saves after a new password was typed and removed again", async () => {
+        const calls = mockServer({...USERS, "PUT users/2": ok(creator)});
+        show("/ems/users", admin);
+        await userEvent.click(await screen.findByRole("button", {name: "Izmeni: marko@example.com"}));
+        await userEvent.type(screen.getByLabelText("Nova lozinka"), "new password");
+        await userEvent.click(screen.getByRole("button", {name: "Sačuvaj"}));
+        const repeated = screen.getByLabelText<HTMLInputElement>("Ponovljena lozinka");
+        expect(repeated.validationMessage).toBe("Popunite ovo polje.");
+        expect(changes(calls)).toEqual([]);
+
+        await userEvent.clear(screen.getByLabelText("Nova lozinka"));
+        await userEvent.click(screen.getByRole("button", {name: "Sačuvaj"}));
+        expect(changes(calls)[0].body).toMatchObject({password: null});
     });
 
     it("shows why a status could not be changed", async () => {

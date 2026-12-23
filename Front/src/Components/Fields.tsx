@@ -58,9 +58,10 @@ export function Select({label, hint, ...rest}: SelectHTMLAttributes<HTMLSelectEl
 }
 
 function problem(field: Field, {validation}: Texts): string {
-    const {valueMissing, typeMismatch, tooShort} = field.validity;
+    const {valueMissing, typeMismatch, tooShort, rangeUnderflow} = field.validity;
     if (valueMissing) return validation.missing;
     if (typeMismatch && field.type === "email") return validation.email;
     if (tooShort && field instanceof HTMLInputElement) return validation.tooShort(field.minLength);
+    if (rangeUnderflow && field instanceof HTMLInputElement) return validation.tooSmall(field.min);
     return validation.invalid;
 }

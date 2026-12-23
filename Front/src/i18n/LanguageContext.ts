@@ -11,7 +11,7 @@ export const LANGUAGES: Record<Language, { name: string; tag: string; locale: st
 
 const STORAGE_KEY = "language";
 
-/** The language chosen on this browser before, or else English for browsers in English and Serbian for all others. */
+/** The language chosen on this browser before, or else Serbian for browsers in a language close to it and English for all others. */
 export function initialLanguage(): Language {
     try {
         const stored = localStorage.getItem(STORAGE_KEY);
@@ -19,7 +19,7 @@ export function initialLanguage(): Language {
     } catch {
         // Storage can be switched off. The switch then works until the page is closed.
     }
-    return navigator.language.toLowerCase().startsWith("en") ? "en" : "sr";
+    return /^(sr|sh|hr|bs|cnr)\b/i.test(navigator.language) ? "sr" : "en";
 }
 
 export function rememberLanguage(language: Language) {

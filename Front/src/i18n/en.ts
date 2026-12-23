@@ -143,6 +143,7 @@ export const en = {
         missing: "Fill in this field.",
         email: "Enter an email address, such as ana@example.com.",
         tooShort: (length: number) => `Enter at least ${length} characters.`,
+        tooSmall: (minimum: string) => `Enter a number that is at least ${minimum}.`,
         invalid: "This value is not allowed here.",
     },
 

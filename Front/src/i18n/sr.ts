@@ -144,6 +144,7 @@ export const sr: Texts = {
         missing: "Popunite ovo polje.",
         email: "Unesite email adresu, na primer ana@example.com.",
         tooShort: (length) => `Najmanji broj znakova je ${length}.`,
+        tooSmall: (minimum) => `Najmanji dozvoljen broj je ${minimum}.`,
         invalid: "Ova vrednost ovde nije dozvoljena.",
     },
 

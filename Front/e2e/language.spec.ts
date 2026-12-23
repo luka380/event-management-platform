@@ -36,7 +36,7 @@ test.describe("in a browser in English", () => {
     });
 });
 
-test("starts in Serbian for other browsers", async ({page}) => {
+test("starts in Serbian for a browser in Serbian", async ({page}) => {
     await page.goto("/");
     await expect(page.getByRole("heading", {name: "Najnoviji događaji"})).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "sr-Latn");

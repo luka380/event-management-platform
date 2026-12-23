@@ -116,7 +116,8 @@ describe("language", () => {
 
     it.each([
         ["en-US", "Newest events", "en"], ["en", "Newest events", "en"],
-        ["sr-RS", "Najnoviji događaji", "sr-Latn"], ["de-DE", "Najnoviji događaji", "sr-Latn"],
+        ["sr-RS", "Najnoviji događaji", "sr-Latn"], ["hr-HR", "Najnoviji događaji", "sr-Latn"],
+        ["de-DE", "Newest events", "en"],
     ])("starts for a browser in %s with %s", async (browser, heading, tag) => {
         start(browser);
         expect(await screen.findByRole("heading", {name: heading})).toBeInTheDocument();

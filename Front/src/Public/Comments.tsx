@@ -42,7 +42,8 @@ export function Comments({eventId, canDelete}: { eventId: number; canDelete: boo
                             {comments.map((comment) => (
                                 <li key={comment.id} className="py-4 first:pt-0">
                                     <p className="text-sm">
-                                        <b className="wrap-anywhere text-gray-900">{comment.authorName}</b>{" "}
+                                        {/* Keeps invisible characters in the name from turning the mark around. */}
+                                        <bdi className="font-bold wrap-anywhere text-gray-900">{comment.authorName}</bdi>{" "}
                                         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${MARKS[comment.authorType]}`}>
                                             {t.commentAuthors[comment.authorType]}
                                         </span>{" "}

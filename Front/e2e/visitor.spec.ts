@@ -46,6 +46,51 @@ test("keeps the page of a list when going back and after a reload", async ({page
     await expect(event).toHaveCount(1);
 });
 
+test("returns to the old place in a list when going back", async ({page, request}) => {
+    const setup = await new Setup(request).login();
+    const {categoryId} = await setup.event();
+    for (let i = 0; i < 11; i++) await setup.event({categoryId});
+    // Slower than the browser waits by itself.
+    await page.route("**/api/categories/**", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.continue();
+    });
+
+    await page.setViewportSize({width: 375, height: 500});
+    await page.goto(`/categories/${categoryId}`);
+    const last = page.getByRole("main").getByRole("listitem").getByRole("link").last();
+    await last.scrollIntoViewIfNeeded();
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(500);
+
+    await last.click();
+    await expect(page.getByRole("heading", {name: "Komentari"})).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.goBack();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(place, -1);
+});
+
+test("a name with invisible characters cannot disguise the mark of a guest", async ({page, request}) => {
+    const event = await (await new Setup(request).login()).event();
+    await page.goto(`/events/${event.id}`);
+    for (const name of ["Mina", "Mina\u202E"]) {
+        await page.getByLabel("Vaše ime").fill(name);
+        await page.getByLabel("Komentar").fill("Zdravo");
+        await page.getByRole("button", {name: "Objavi komentar"}).click();
+        await expect(page.getByLabel("Komentar")).toHaveValue("");
+    }
+    const marks = page.getByText("Gost", {exact: true});
+    await expect(marks).toHaveCount(2);
+    // Turned around, "G" would be drawn at the end of the word.
+    const starts = await marks.evaluateAll((elements) => elements.map((element) => {
+        const letter = document.createRange();
+        letter.selectNodeContents(element);
+        letter.setEnd(letter.startContainer.childNodes[0], 1);
+        return Math.round(letter.getBoundingClientRect().left - element.getBoundingClientRect().left);
+    }));
+    expect(starts[0]).toBe(starts[1]);
+});
+
 test("likes an event once and can take it back", async ({page, request}) => {
     const event = await (await new Setup(request).login()).event();
     await page.goto(`/events/${event.id}`);

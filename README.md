@@ -23,8 +23,8 @@ The interface is in English and Serbian. The names, events and comments in the p
 
 - newest events, most visited events of the last 7, 30 or 60 days, and the events with the most reactions
 - search by text, category and tag, with addresses that can be shared
-- English or Serbian, chosen by the language of the browser and changed with one click. What users write, and the demo
-  data, is not translated
+- English, or Serbian for browsers in a language close to it, and changed with one click. What users write, and the
+  demo data, is not translated
 - event pages with similar events, views, likes and dislikes, counted once per visitor
 - comments, which can also be liked and disliked. A mark shows whether one comes from the organizer, another
   registered user or a guest, because guests can use any name
