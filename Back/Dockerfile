@@ -1,7 +1,7 @@
 # Use --build-arg ARTIFACTS=prebuilt to take the WAR from target/ instead of building it here.
 ARG ARTIFACTS=build
 
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /src
 COPY pom.xml ./
 RUN mvn -q -B dependency:go-offline
