@@ -43,6 +43,28 @@ class PasswordHasherTest {
     }
 
     @Test
+    void keepsLongPasswordsFromTheFirstVersionWithoutCuttingThemOff() {
+        String longPassword = "a".repeat(100);
+        String hash = PasswordHasher.hash(longPassword);
+
+        assertTrue(PasswordHasher.matches(longPassword, hash));
+        assertFalse(PasswordHasher.matches("a".repeat(99), hash));
+        assertFalse(PasswordHasher.matches("a".repeat(72), hash));
+        assertFalse(PasswordHasher.isAcceptable(longPassword), "New passwords stay limited");
+    }
+
+    @Test
+    void nobodySignsInToAnAccountWithoutAPassword() {
+        for (long value : new long[]{123, PasswordHasher.legacyHash("null")}) {
+            String stored = PasswordHasher.wrapLegacyHash(value);
+            assertEquals(PasswordHasher.NO_PASSWORD, stored);
+            assertFalse(PasswordHasher.matches("null", stored));
+            assertFalse(PasswordHasher.matches("123", stored));
+            assertFalse(PasswordHasher.matches(stored, stored));
+        }
+    }
+
+    @Test
     void refusesPasswordsBcryptWouldCutOff() {
         assertFalse(PasswordHasher.isAcceptable("a".repeat(9)));
         assertTrue(PasswordHasher.isAcceptable("a".repeat(10)));

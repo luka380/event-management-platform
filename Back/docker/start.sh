@@ -12,6 +12,16 @@ if (( ${#missing[@]} > 0 )); then
     exit 1
 fi
 
+# Hibernate asks the database for its version while it starts, and does not try twice.
+attempts=0
+until timeout 5 bash -c 'exec 3<> "/dev/tcp/$DB_HOST/${DB_PORT:-5432}"' 2> /dev/null; do
+    if (( ++attempts == 60 )); then
+        echo "The database at $DB_HOST does not accept connections." >&2
+        exit 1
+    fi
+    sleep 1
+done
+
 deployment="$JBOSS_HOME/standalone/deployments/event-platform.war"
 rm -f "$deployment".{deployed,failed,isdeploying}
 

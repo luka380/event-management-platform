@@ -6,9 +6,19 @@ ALTER TABLE anonymoususer DROP COLUMN email, DROP COLUMN name;
 ALTER TABLE baseuser DROP CONSTRAINT baseuser_disc_type_check;
 ALTER TABLE baseuser ADD CONSTRAINT baseuser_disc_type_check CHECK (disc_type IN ('REGISTERED', 'ANONYMOUS'));
 
--- "Ana@example.com" and "ana@example.com" are the same account.
+-- "Ana@example.com" and "ana@example.com" are now the same address. When several accounts share one, the oldest that
+-- can be used keeps it. The others get an address like "duplicate-7-ana@example.com" and stay as they are otherwise.
+-- StartupTasks reports them until an administrator gives them another address.
 ALTER TABLE registereduser DROP CONSTRAINT ukaf817kgwqp6qfaqp4yf1b4nf4;
-UPDATE registereduser SET email = lower(trim(email));
+UPDATE registereduser u
+SET email = CASE WHEN ranked.place = 1 THEN ranked.address
+                 ELSE 'duplicate-' || u.id || '-' || right(ranked.address, 200) END
+FROM (SELECT r.id, lower(trim(r.email)) AS address,
+             row_number() OVER (PARTITION BY lower(trim(r.email))
+                                -- 123 is not a password but a mark, see V3.
+                                ORDER BY b.userstatus = 'ACTIVE' AND r.password <> 123 DESC, r.id) AS place
+      FROM registereduser r JOIN baseuser b ON b.id = r.id) ranked
+WHERE ranked.id = u.id;
 ALTER TABLE registereduser ADD CONSTRAINT registereduser_email_key UNIQUE (email);
 ALTER TABLE registereduser ADD COLUMN tokenversion integer NOT NULL DEFAULT 0;
 -- Filled by V3, which also removes the old weak hash.
@@ -16,7 +26,17 @@ ALTER TABLE registereduser ADD COLUMN passwordhash varchar(255);
 
 -- Categories ------------------------------------------------------------------------------------
 
-UPDATE category SET description = '' WHERE description IS NULL;
+-- "Music" and "music" become one category: the oldest, with the events of all and the first description there is.
+CREATE TEMPORARY TABLE merged_category ON COMMIT DROP AS
+    SELECT id, first_value(id) OVER same_name AS kept_id,
+           first_value(description) OVER (PARTITION BY lower(trim(name))
+                                          ORDER BY coalesce(trim(description), '') = '', id) AS kept_description
+    FROM category
+    WINDOW same_name AS (PARTITION BY lower(trim(name)) ORDER BY id);
+UPDATE event e SET category_id = m.kept_id FROM merged_category m WHERE m.id = e.category_id;
+DELETE FROM category c USING merged_category m WHERE m.id = c.id AND m.id <> m.kept_id;
+UPDATE category c SET name = trim(c.name), description = coalesce(m.kept_description, '')
+    FROM merged_category m WHERE m.id = c.id;
 ALTER TABLE category ALTER COLUMN description TYPE varchar(1000), ALTER COLUMN description SET NOT NULL;
 ALTER TABLE category DROP CONSTRAINT ukfoei036ov74bv692o5lh5oi66;
 CREATE UNIQUE INDEX category_name_key ON category (lower(name));
@@ -49,10 +69,12 @@ CREATE INDEX comment_event_idx ON comment (event_id, id);
 ALTER TABLE rsvp DROP CONSTRAINT fkt6xv40m475hn0aqbkwaqygcuk;
 ALTER TABLE rsvp ADD CONSTRAINT rsvp_event_fk FOREIGN KEY (event_id) REFERENCES event (id) ON DELETE CASCADE;
 ALTER TABLE rsvp ADD COLUMN createdat timestamptz NOT NULL DEFAULT now();
--- The first version stored the whole request, {"email":"..."}, instead of the address in it.
+-- The first version stored the whole request, {"email":"..."}, instead of the address in it. Requests without a
+-- readable address cannot be kept.
 CREATE TEMPORARY TABLE clean_rsvp ON COMMIT DROP AS
     SELECT DISTINCT event_id,
-           lower(trim(CASE WHEN email LIKE '{%' THEN email::json ->> 'email' ELSE email END)) AS email
+           lower(trim(CASE WHEN email NOT LIKE '{%' THEN email
+                           WHEN email IS JSON OBJECT AND email NOT LIKE '%\\u0000%' THEN email::json ->> 'email' END)) AS email
     FROM rsvp;
 DELETE FROM rsvp;
 INSERT INTO rsvp (event_id, email) SELECT event_id, email FROM clean_rsvp WHERE email <> '';

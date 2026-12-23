@@ -20,9 +20,11 @@ import jakarta.transaction.Transactional;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 @Transactional
@@ -100,23 +102,40 @@ public class UserService {
         return UserDTO.fromEntity(user);
     }
 
-    /** Runs at every start. Creates the administrator from the settings unless there is one who can log in. */
-    public void createFirstAdmin() {
-        if (usersDAO.activeAdminExists()) {
+    /**
+     * Runs at every start. When there is no administrator who can log in, the account with ADMIN_EMAIL becomes one,
+     * with the password from the settings. It is created if it does not exist.
+     */
+    public void ensureAdminCanLogIn() {
+        if (usersDAO.anAdminCanLogIn()) {
             return;
         }
-        var request = new UserRequestDTO(config.getAdminEmail(), "Admin", "Admin", UserType.ADMIN,
-                config.getAdminPassword());
+        RegisteredUser admin = usersDAO.findByEmail(config.getAdminEmail()).orElseGet(RegisteredUser::new);
+        boolean isNew = admin.getId() == null;
+        var request = new UserRequestDTO(config.getAdminEmail(), isNew ? "Admin" : admin.getFirstname(),
+                isNew ? "Admin" : admin.getLastname(), UserType.ADMIN, config.getAdminPassword());
         var violations = validator.validate(request);
         if (!violations.isEmpty()) {
             throw new IllegalStateException("ADMIN_EMAIL or ADMIN_PASSWORD is not valid: "
                     + new ConstraintViolationException(violations).getMessage());
         }
-        if (usersDAO.findByEmail(request.email()).isPresent()) {
-            throw new IllegalStateException("There is no active administrator, and ADMIN_EMAIL belongs to another user");
+        apply(request, admin);
+        admin.setUserStatus(UserStatus.ACTIVE);
+        if (isNew) {
+            usersDAO.insert(admin);
         }
-        createUser(request);
-        LOG.info("Created the first administrator from ADMIN_EMAIL");
+        LOG.info(isNew ? "Created an administrator from ADMIN_EMAIL"
+                : "No administrator could log in, so the account of ADMIN_EMAIL was made one");
+    }
+
+    /** Repeated at every start until an administrator has changed the addresses. */
+    public void reportRenamedDuplicates() {
+        List<RegisteredUser> renamed = usersDAO.findRenamedDuplicates();
+        if (!renamed.isEmpty()) {
+            LOG.warning("Several accounts had the same email address apart from upper and lower case. These were given "
+                    + "another one, and need an administrator to change it, see README.md: "
+                    + renamed.stream().map(RegisteredUser::getEmail).collect(Collectors.joining(", ")));
+        }
     }
 
     private void apply(UserRequestDTO request, RegisteredUser user) {

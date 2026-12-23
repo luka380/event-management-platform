@@ -36,7 +36,8 @@ public class StartupTasks {
     void run() {
         config.validate();
         migrateDatabase();
-        userService.createFirstAdmin();
+        userService.ensureAdminCanLogIn();
+        userService.reportRenamedDuplicates();
         if (config.isDemoData()) {
             demoData.createIfEmpty();
         }

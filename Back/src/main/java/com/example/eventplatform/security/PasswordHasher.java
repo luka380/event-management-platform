@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 
 /** Hashes passwords with bcrypt. */
 public final class PasswordHasher {
@@ -18,6 +19,14 @@ public final class PasswordHasher {
             + MAX_BYTES + " bytes";
 
     private static final String LEGACY_PREFIX = "legacy:";
+    /** For passwords from the first version that are longer than bcrypt takes. New ones cannot be that long. */
+    private static final String LONG_PREFIX = "sha256:";
+    /** Stored for accounts nobody can log in to. */
+    public static final String NO_PASSWORD = "none";
+    /** The first version accepted every password for an account with this value. */
+    private static final long LEGACY_BACKDOOR = 123;
+    /** What the first version stored for an account that was created without a password. */
+    private static final long LEGACY_MISSING = legacyHash("null");
     /** Checked when the account does not exist, so that both cases take equally long. */
     private static final String DUMMY_HASH = hash("no account has this password");
 
@@ -29,20 +38,26 @@ public final class PasswordHasher {
     }
 
     public static String hash(String password) {
+        if (isTooLong(password)) {
+            return LONG_PREFIX + BCrypt.hashpw(digest(password), BCrypt.gensalt(COST));
+        }
         return BCrypt.hashpw(password, BCrypt.gensalt(COST));
     }
 
     /** @param storedHash the hash from the database, or null when there is no such account */
     public static boolean matches(String password, String storedHash) {
-        String input = isTooLong(password) ? "" : password;
-        if (storedHash == null) {
-            BCrypt.checkpw(input, DUMMY_HASH);
+        if (storedHash == null || storedHash.equals(NO_PASSWORD)) {
+            BCrypt.checkpw(digest(password), DUMMY_HASH);
             return false;
         }
         if (isLegacy(storedHash)) {
             return BCrypt.checkpw(Long.toString(legacyHash(password)), storedHash.substring(LEGACY_PREFIX.length()));
         }
-        return BCrypt.checkpw(input, storedHash) && !isTooLong(password);
+        if (storedHash.startsWith(LONG_PREFIX)) {
+            return BCrypt.checkpw(digest(password), storedHash.substring(LONG_PREFIX.length()));
+        }
+        boolean matches = BCrypt.checkpw(isTooLong(password) ? "" : password, storedHash);
+        return matches && !isTooLong(password);
     }
 
     /** True for accounts from the first version until their next login. */
@@ -51,15 +66,25 @@ public final class PasswordHasher {
     }
 
     public static String wrapLegacyHash(long legacyHash) {
+        if (legacyHash == LEGACY_BACKDOOR || legacyHash == LEGACY_MISSING) {
+            return NO_PASSWORD;
+        }
         return LEGACY_PREFIX + hash(Long.toString(legacyHash));
     }
 
     /** What the first version stored: the first 8 bytes of a SHA-256 with a fixed suffix. */
     static long legacyHash(String password) {
+        return ByteBuffer.wrap(sha256(password + "salty")).getLong();
+    }
+
+    /** Text of a fixed length that stands for the whole password. */
+    private static String digest(String password) {
+        return Base64.getEncoder().encodeToString(sha256(password));
+    }
+
+    private static byte[] sha256(String text) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest((password + "salty").getBytes(StandardCharsets.UTF_8));
-            return ByteBuffer.wrap(digest).getLong();
+            return MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

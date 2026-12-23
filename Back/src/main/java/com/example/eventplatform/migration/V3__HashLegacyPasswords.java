@@ -11,6 +11,7 @@ import java.sql.SQLException;
  * Replaces the old password hashes, the first 64 bits of an unsalted SHA-256. The passwords themselves are
  * unknown, so the old hash is hashed again with bcrypt. That protects every account at once, also those whose
  * owners never come back. {@link PasswordHasher} still accepts the password, and the login then stores a normal hash.
+ * Accounts that never had a real password get none, and cannot log in until an administrator sets one.
  */
 public class V3__HashLegacyPasswords extends BaseJavaMigration {
     @Override
