@@ -23,7 +23,7 @@ CREATE UNIQUE INDEX category_name_key ON category (lower(name));
 
 -- Events ----------------------------------------------------------------------------------------
 
--- Creation times were written in the time zone of the server, which is also the default of the session.
+-- The old times have no time zone and are read in that of the backend, UTC unless its container sets TZ.
 ALTER TABLE event ALTER COLUMN createdat TYPE timestamptz;
 ALTER TABLE event ALTER COLUMN description TYPE varchar(5000);
 ALTER TABLE event ALTER COLUMN maxoccupants DROP NOT NULL;
