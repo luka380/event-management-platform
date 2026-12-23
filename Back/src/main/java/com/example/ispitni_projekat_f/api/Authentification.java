@@ -3,6 +3,7 @@ package com.example.ispitni_projekat_f.api;
 import com.example.ispitni_projekat_f.model.dto.UserDTO;
 import com.example.ispitni_projekat_f.model.dto.UserLoginDTO;
 import com.example.ispitni_projekat_f.services.AuthService;
+import com.example.ispitni_projekat_f.utils.JwtUtils;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -11,8 +12,6 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
-
-import java.time.Duration;
 
 
 @Path("/auth")
@@ -40,7 +39,7 @@ public class Authentification {
             return Response.status(Response.Status.UNAUTHORIZED).build();
         }
 
-        int maxAgeSeconds = (int) Duration.ofDays(1).getSeconds();
+        int maxAgeSeconds = (int) JwtUtils.TOKEN_LIFETIME.getSeconds();
 
         NewCookie jwtCookie = new NewCookie.Builder("Authorization")
                 .value("Bearer " + jwt)

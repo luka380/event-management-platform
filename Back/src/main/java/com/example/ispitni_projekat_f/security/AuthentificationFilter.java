@@ -64,8 +64,11 @@ public class AuthentificationFilter implements ContainerRequestFilter {
             }
         }
 
-        if (userDTO == null)
+        // The status comes from the database, so deactivating a user takes effect on the next request.
+        if (userDTO == null || userDTO.getUserStatus() != UserStatus.ACTIVE) {
             requestContext.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
+            return;
+        }
 
         currentUser.set(userDTO);
         requestContext.setSecurityContext(new AppSecurityContext(userDTO, true, "Cookie"));
@@ -99,7 +102,7 @@ public class AuthentificationFilter implements ContainerRequestFilter {
         try {
             UserDTO user = JwtUtils.parseToken(jwt);
             user = userService.getUserById(user.getId());
-            if (user == null) {
+            if (user == null || user.getUserStatus() != UserStatus.ACTIVE) {
                 removeCookie("Authorization");
             }
             return user;

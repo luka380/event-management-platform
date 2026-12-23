@@ -27,3 +27,28 @@ cd Back && mvn package
 | `JWT_SECRET` | yes | Signs login tokens, at least 32 characters. Generate with `openssl rand -hex 32` |
 
 Tables are created automatically on first start.
+
+### First admin
+
+Only an admin can create users, and the application does not create one itself. Add the first admin
+in the database after the first start, with your own email and password:
+
+```sql
+WITH new_user AS (
+  INSERT INTO baseuser (disc_type, userstatus, usertype)
+  VALUES ('REGISTERED', 'ACTIVE', 'ADMIN') RETURNING id
+)
+INSERT INTO registereduser (id, email, firstname, lastname, password)
+SELECT id, 'admin@example.com', 'First', 'Last',
+       ('x' || left(encode(sha256(convert_to('your-password' || 'salty', 'UTF8')), 'hex'), 16))::bit(64)::bigint
+FROM new_user;
+```
+
+The last expression is the hash the application uses, so keep `salty` as it is. Then log in with
+`POST /auth/login`. An admin creates further users with `POST /users`.
+
+## Tests
+
+```bash
+cd Back && mvn test
+```
