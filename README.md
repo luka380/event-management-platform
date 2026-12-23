@@ -147,7 +147,7 @@ are removed.
 
 | Command | What it covers |
 |---|---|
-| `cd Back && mvn verify` | 39 unit tests and 54 integration tests. The latter run the real WildFly image against a throwaway PostgreSQL and Redis. Needs Java 21, Maven 3.9 and Docker |
+| `cd Back && mvn verify` | 39 unit tests and 55 integration tests. The latter run the real WildFly image against a throwaway PostgreSQL and Redis. Needs Java 21, Maven 3.9 and Docker |
 | `cd Front && npm test` | 54 component tests, including that both languages are complete |
 | `cd Front && npm run lint` | Lint rules, including those for React hooks |
 | `cd Front && npm run test:e2e` | 16 browser tests, each at desktop and phone width. They need the running application and its `.env`, and leave test events and users in it. Run `npx playwright install chromium` once before |

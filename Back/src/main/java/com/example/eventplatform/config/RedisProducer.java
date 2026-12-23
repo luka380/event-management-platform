@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
+import redis.clients.jedis.ConnectionPoolConfig;
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.HostAndPort;
 import redis.clients.jedis.RedisClient;
@@ -17,7 +18,11 @@ public class RedisProducer {
     @Produces
     @Singleton
     public UnifiedJedis connect(AppConfig config) {
+        ConnectionPoolConfig pool = new ConnectionPoolConfig();
+        // Otherwise the first requests after a restart of Redis get connections that no longer work.
+        pool.setTestOnBorrow(true);
         return RedisClient.builder()
+                .poolConfig(pool)
                 .hostAndPort(new HostAndPort(config.getRedisHost(), config.getRedisPort()))
                 .clientConfig(DefaultJedisClientConfig.builder()
                         .password(config.getRedisPassword())

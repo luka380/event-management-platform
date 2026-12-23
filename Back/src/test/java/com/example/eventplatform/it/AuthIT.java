@@ -12,6 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AuthIT {
     @Test
+    void loggingInWorksRightAfterRedisWasRestarted() throws Exception {
+        Api.admin();
+        // What a restart does to the open connections.
+        TestServer.shared().redis("CLIENT", "KILL", "TYPE", "normal");
+        new Api(TestServer.shared()).login(TestServer.ADMIN_EMAIL, TestServer.ADMIN_PASSWORD).expect(200);
+    }
+
+    @Test
     void theCookieKeepsTheUserLoggedInUntilTheyLogOut() {
         Api api = Api.visitor();
         assertEquals("ANONYMOUS", api.get("/auth").expect(200).get("userType").asText());
