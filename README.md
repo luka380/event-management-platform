@@ -1,56 +1,141 @@
-# Event Management Platform
+# Event Booker
 
-Web application for publishing events: categories, tags, comments, likes and dislikes, sign-ups with
-limited capacity, and an admin area for events, categories and users. University exam project.
+A web application for publishing events. Visitors browse and search events, sign up, comment and react.
+Event creators manage their own events and the categories. Administrators manage everything, including users.
 
-**Stack:** Jakarta EE (REST, CDI, JPA with Hibernate), PostgreSQL, Redis for view and reaction
-counters, React 19, TypeScript, Tailwind CSS.
+It began as a university exam project and was later completed and hardened.
 
-> **Status:** work in progress. The frontend is missing its `index.html`, so it does not start yet,
-> and passwords still use a weak hash. Do not deploy this version.
+![Home page with the newest events and the most reacted ones](docs/screenshots/home.png)
 
-## Backend setup
+| Event page | Editing an event |
+|---|---|
+| ![Event page with details, reactions, comments and sign-up](docs/screenshots/event.png) | ![Form for editing an event](docs/screenshots/edit-event.png) |
 
-You need Java 21, Maven 3.9 and WildFly 42, which supports Jakarta EE 11.
+| Users | On a phone |
+|---|---|
+| ![List of users with their roles and status](docs/screenshots/users.png) | ![Home page, event page and event management on a phone](docs/screenshots/phone.png) |
 
-1. Start PostgreSQL 18, and Redis 8.2 on `localhost:6379`. **Use a separate Redis instance:** the
-   application clears it completely on startup.
-2. In WildFly, create a datasource with the JNDI name `java:jboss/datasources/PostgresDS` that points
-   to your database. The database user and password are stored there, not in this repository.
-3. Set the variables below in the environment WildFly starts from.
-4. Build and deploy `target/event-platform-1.0-SNAPSHOT.war`:
+The interface is in Serbian. The names, events and comments in the pictures are invented demo data.
 
-```bash
-cd Back && mvn package
-```
+## Features
+
+**Visitors**, without an account:
+
+- newest events, most visited events of the last 7, 30 or 60 days, and the events with the most reactions
+- search by text, category and tag, with addresses that can be shared
+- event pages with similar events, views, likes and dislikes, counted once per visitor
+- comments, which can also be liked and disliked
+- sign-up by email, up to the capacity of the event
+
+**Event creators**:
+
+- create, change and delete their own events, and see who signed up for them
+- remove comments from their own events
+- manage categories; a category that has events cannot be deleted
+
+**Administrators**:
+
+- everything above, for all events
+- create, change, activate, deactivate and delete users
+
+## Technology
+
+| Part | Built with |
+|---|---|
+| `Back/` | Java 21, Jakarta EE 11 (REST, CDI, JPA, Bean Validation) on WildFly 42, Hibernate, Flyway |
+| `Front/` | React 19, TypeScript, React Router, Tailwind CSS, Vite; served by nginx |
+| Storage | PostgreSQL 18 for all data, Redis 8.2 for cached counters and the login limit |
+
+The browser talks only to nginx, which serves the site and passes `/api` on to WildFly. The database, Redis
+and WildFly are not reachable from outside the Docker network.
+
+## Running it
+
+You need Docker with Compose. Nothing else has to be installed.
+
+1. Create the settings file and fill in the required values. The comments in it say how to generate them.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   To look around with invented content, also set `DEMO_DATA=true` and a `DEMO_PASSWORD`.
+
+2. Start everything. The first time takes a few minutes.
+
+   ```bash
+   docker compose up --build --wait
+   ```
+
+3. Open <http://localhost:8088> and log in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. With demo data you can also log in
+   as the event creators `ana@example.com` and `marko@example.com`, with `DEMO_PASSWORD`.
+
+`docker compose down` stops the application. With `-v` it also deletes the data.
+
+## Configuration
+
+Docker Compose reads these from `.env` and refuses to start while a required one is empty.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `JWT_SECRET` | yes | Signs login tokens, at least 32 characters. Generate with `openssl rand -hex 32` |
+| `POSTGRES_PASSWORD` | yes | Password of the database, set when the database is first created |
+| `REDIS_PASSWORD` | yes | Password of Redis |
+| `JWT_SECRET` | yes | Signs the cookies, at least 32 characters. Changing it logs everybody out |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | The first administrator. Used only when there is no active administrator |
+| `DEMO_DATA` | no, `false` | `true` adds invented content, but only to an empty database |
+| `DEMO_PASSWORD` | with demo data | Password of the demo users |
+| `COOKIE_SECURE` | no, `true` | `false` allows logging in over plain HTTP. Only for trying it out |
+| `WEB_ADDRESS`, `WEB_PORT` | no, `127.0.0.1` and `8088` | Where the site is available |
+| `EVENT_TIME_ZONE` | no, `Europe/Belgrade` | Time zone in which the start of events is given |
 
-Tables are created automatically on first start.
+Passwords of users need at least 10 characters and at most 72 bytes.
 
-### First admin
+## Security
 
-Only an admin can create users, and the application does not create one itself. Add the first admin
-in the database after the first start, with your own email and password:
+- Passwords are hashed with bcrypt. After 5 failed logins for an account, or 30 from one address, further attempts
+  are refused for 15 minutes.
+- Logins last one day and are kept in a signed cookie that scripts cannot read. Deactivating a user or changing their
+  password ends their logins at once.
+- The server checks role and ownership for every request. An endpoint without a declared role is closed.
+- Text from users is always shown as text, and a content security policy blocks foreign scripts.
 
-```sql
-WITH new_user AS (
-  INSERT INTO baseuser (disc_type, userstatus, usertype)
-  VALUES ('REGISTERED', 'ACTIVE', 'ADMIN') RETURNING id
-)
-INSERT INTO registereduser (id, email, firstname, lastname, password)
-SELECT id, 'admin@example.com', 'First', 'Last',
-       ('x' || left(encode(sha256(convert_to('your-password' || 'salty', 'UTF8')), 'hex'), 16))::bit(64)::bigint
-FROM new_user;
+## Development
+
+The frontend with live reload, using the API of the running containers (Node 24):
+
+```bash
+cd Front
+npm ci
+npm run dev
 ```
 
-The last expression is the hash the application uses, so keep `salty` as it is. Then log in with
-`POST /auth/login`. An admin creates further users with `POST /users`.
+After changing the backend, rebuild it with `docker compose up --build --wait backend`.
+
+The database schema is in `Back/src/main/resources/db/migration`. Flyway applies new files at the next start.
+
+### Upgrading a database of the first version
+
+Back up the database, then point the application at it. The first start upgrades the schema and replaces the old
+password hashes, so every account is protected right away and existing passwords keep working.
 
 ## Tests
 
-```bash
-cd Back && mvn test
-```
+| Command | What it covers |
+|---|---|
+| `cd Back && mvn verify` | 38 unit tests and 44 integration tests. The latter run the real WildFly image against a throwaway PostgreSQL and Redis. Needs Java 21, Maven 3.9 and Docker |
+| `cd Front && npm test` | 34 component tests |
+| `cd Front && npm run lint` | Lint rules, including those for React hooks |
+| `cd Front && npm run test:e2e` | 13 browser tests, each at desktop and phone width. They need the running application and its `.env`, and leave test events and users in it. Run `npx playwright install chromium` once before |
+
+GitHub Actions runs all of them.
+
+## Limits
+
+- There is no HTTPS and no backup. For public use, put a proxy with a certificate in front and leave `COOKIE_SECURE` on.
+  The login limit per address then sees only the proxy, unless nginx is told to trust it.
+- Visitors are recognised by a cookie, so clearing it lets somebody count twice.
+- Email addresses are not verified and no email is sent. Somebody can sign up with an address that is not theirs, and
+  forgotten passwords are reset by an administrator.
+- Comments are open to everybody, without a limit on how many one visitor can post.
+- Five wrong passwords lock an account for everybody, including its owner, until the 15 minutes are over.
+- The interface exists only in Serbian.
