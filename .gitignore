@@ -5,3 +5,5 @@ dist/
 .env.local
 .idea/
 .DS_Store
+test-results/
+playwright-report/
