@@ -59,6 +59,10 @@ DELETE FROM comment WHERE event_id IS NULL;
 ALTER TABLE comment ALTER COLUMN event_id SET NOT NULL;
 ALTER TABLE comment ALTER COLUMN createdat TYPE timestamptz;
 ALTER TABLE comment ALTER COLUMN content TYPE varchar(2000);
+-- Nobody recorded who wrote the old comments, so none of them can claim to be from the organizer.
+ALTER TABLE comment ADD COLUMN authortype varchar(255) NOT NULL DEFAULT 'GUEST'
+    CONSTRAINT comment_authortype_check CHECK (authortype IN ('ORGANIZER', 'STAFF', 'GUEST'));
+ALTER TABLE comment ALTER COLUMN authortype DROP DEFAULT;
 -- Deleting an event used to fail when it had comments or sign-ups.
 ALTER TABLE comment DROP CONSTRAINT fk93bn2hblqaq82eq15oel0oo4u;
 ALTER TABLE comment ADD CONSTRAINT comment_event_fk FOREIGN KEY (event_id) REFERENCES event (id) ON DELETE CASCADE;

@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
 
-/** Invented content for trying the application out. Texts are in Serbian, like the rest of the interface. */
+/** Invented content for trying the application out. It stays in English when the interface is in Serbian. */
 @ApplicationScoped
 public class DemoData {
     private static final Logger LOG = Logger.getLogger(DemoData.class.getName());
@@ -50,42 +50,42 @@ public class DemoData {
             throw new IllegalStateException("DEMO_PASSWORD " + PasswordHasher.RULES);
         }
         String passwordHash = PasswordHasher.hash(config.getDemoPassword());
-        RegisteredUser ana = user("ana@example.com", "Ana", "Primer", UserStatus.ACTIVE, passwordHash);
-        RegisteredUser marko = user("marko@example.com", "Marko", "Probni", UserStatus.ACTIVE, passwordHash);
-        user("neaktivan@example.com", "Nikola", "Neaktivni", UserStatus.INACTIVE, passwordHash);
+        RegisteredUser ana = user("ana@example.com", "Ana", "Example", UserStatus.ACTIVE, passwordHash);
+        RegisteredUser marko = user("marko@example.com", "Marko", "Sample", UserStatus.ACTIVE, passwordHash);
+        user("inactive@example.com", "Nikola", "Inactive", UserStatus.INACTIVE, passwordHash);
 
-        Category technology = category("Tehnologija", "Predavanja, radionice i hakatoni");
-        Category music = category("Muzika", "Koncerti i slušaonice");
-        Category sport = category("Sport", "Turniri i rekreacija");
-        Category culture = category("Kultura", "Izložbe, film i književnost");
+        Category technology = category("Technology", "Talks, workshops and hackathons");
+        Category music = category("Music", "Concerts and listening sessions");
+        Category sport = category("Sport", "Tournaments and recreation");
+        Category culture = category("Culture", "Exhibitions, film and literature");
 
         List<Event> events = List.of(
-                event("Uvod u Jakarta EE", "Kako od praznog projekta stići do REST servisa sa bazom.\n"
-                                + "Ponesite laptop, primere pišemo zajedno.",
-                        12, 18, "Izmišljeni centar, sala 1", 30, ana, technology, "java", "web", "radionica"),
-                event("React bez muke", "Komponente, stanje i rutiranje na jednom malom primeru.",
-                        15, 18, "Izmišljeni centar, sala 2", 25, ana, technology, "web", "javascript", "radionica"),
-                event("Veče džeza na krovu", "Izmišljeni kvartet svira standarde i nekoliko svojih numera.",
-                        6, 20, "Krov zamišljene biblioteke", 60, marko, music, "džez", "koncert"),
-                event("Turnir u basketu 3x3", "Prijavljuju se pojedinci, ekipe pravimo na licu mesta.",
-                        9, 10, "Teren u ulici koja ne postoji", 3, marko, sport, "basket", "rekreacija"),
-                event("Izložba fotografija: Grad noću", "Slobodan ulaz, nije potrebna prijava.",
-                        3, 19, "Galerija Primer", null, ana, culture, "fotografija", "izložba"),
-                event("Hakaton za početnike", "Dvadeset četiri sata, mali timovi i mentori koji pomažu.",
-                        25, 9, "Izmišljeni centar, velika sala", 80, marko, technology, "java", "javascript", "hakaton"),
-                event("Jutarnje trčanje pored reke", "Pet kilometara laganim tempom, za sve koji žele društvo.",
-                        2, 7, "Kej, kod probne table", null, marko, sport, "trčanje", "rekreacija"),
-                event("Filmsko veče: nemi klasici", "Projekcija uz klavir uživo i razgovor posle filma.",
-                        18, 20, "Bioskop Zamisao", 40, ana, culture, "film"),
-                event("Otvorena slušaonica", "Donesite ploču koju volite i ispričajte zašto.",
-                        -4, 19, "Klub Primer", 20, marko, music, "ploče", "druženje"));
+                event("Introduction to Jakarta EE", "From an empty project to a REST service with a database.\n"
+                                + "Bring a laptop, we write the examples together.",
+                        12, 18, "Imaginary Center, room 1", 30, ana, technology, "java", "web", "workshop"),
+                event("React without tears", "Components, state and routing in one small example.",
+                        15, 18, "Imaginary Center, room 2", 25, ana, technology, "web", "javascript", "workshop"),
+                event("Rooftop jazz evening", "An invented quartet plays standards and a few tunes of its own.",
+                        6, 20, "Roof of the imaginary library", 60, marko, music, "jazz", "concert"),
+                event("3x3 basketball tournament", "Sign up alone, we make the teams on the spot.",
+                        9, 10, "Court in a street that does not exist", 3, marko, sport, "basketball", "recreation"),
+                event("Photo exhibition: The city at night", "Free entry, no need to sign up.",
+                        3, 19, "Example Gallery", null, ana, culture, "photography", "exhibition"),
+                event("Hackathon for beginners", "Twenty-four hours, small teams, and mentors who help.",
+                        25, 9, "Imaginary Center, main hall", 80, marko, technology, "java", "javascript", "hackathon"),
+                event("Morning run by the river", "Five easy kilometers, for everybody who would like company.",
+                        2, 7, "Quay, by the test sign", null, marko, sport, "running", "recreation"),
+                event("Film night: silent classics", "A screening with live piano, and a talk after the film.",
+                        18, 20, "Cinema Imagination", 40, ana, culture, "film"),
+                event("Open listening session", "Bring a record you love and tell us why.",
+                        -4, 19, "Example Club", 20, marko, music, "records", "social"));
 
         List<Comment> comments = List.of(
-                comment(events.get(0), "Jelena", "Da li je potrebno predznanje iz Jave?", 30),
-                comment(events.get(0), "Ana Primer", "Dovoljno je da ste pisali bilo kakav program.", 28),
-                comment(events.get(2), "Petar", "Prošle godine je bilo odlično, dolazim opet.", 20),
-                comment(events.get(3), "Mina", "Ima li mesta za publiku?", 9),
-                comment(events.get(8), "Luka", "Hvala na divnoj večeri!", 2));
+                comment(events.get(0), null, "Jelena", "Do I need to know Java already?", 30),
+                comment(events.get(0), ana, null, "It is enough to have written any program at all.", 28),
+                comment(events.get(2), null, "Petar", "Last year was great, I am coming again.", 20),
+                comment(events.get(3), null, "Mina", "Is there room for an audience?", 9),
+                comment(events.get(8), null, "Teodora", "Thank you for a wonderful evening!", 2));
 
         signUps(events.get(0), 11);
         signUps(events.get(1), 7);
@@ -130,10 +130,12 @@ public class DemoData {
         return eventDAO.insert(event);
     }
 
-    private Comment comment(Event event, String author, String text, int hoursAgo) {
+    /** @param user the logged-in author, or null for a visitor called guestName */
+    private Comment comment(Event event, RegisteredUser user, String guestName, String text, int hoursAgo) {
         Comment comment = new Comment();
         comment.setEvent(event);
-        comment.setAuthor(author);
+        comment.setAuthor(user == null ? guestName : user.getFirstname() + " " + user.getLastname());
+        comment.setAuthorType(CommentAuthor.of(user, event));
         comment.setContent(text);
         comment.setCreatedAt(Instant.now().minus(Duration.ofHours(hoursAgo)));
         return commentDAO.insert(comment);
@@ -141,7 +143,7 @@ public class DemoData {
 
     private void signUps(Event event, int count) {
         for (int i = 1; i <= count; i++) {
-            rsvpDAO.insert(new RSVP(event, "gost" + i + "@example.com", Instant.now().minus(Duration.ofHours(i))));
+            rsvpDAO.insert(new RSVP(event, "guest" + i + "@example.com", Instant.now().minus(Duration.ofHours(i))));
         }
     }
 

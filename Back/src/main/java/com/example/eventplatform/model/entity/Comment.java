@@ -19,6 +19,11 @@ public class Comment {
     @Column(nullable = false)
     private String author;
 
+    /** Set by the server. The name alone says nothing, because visitors choose theirs. */
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private CommentAuthor authorType;
+
     @Column(nullable = false, length = 2000)
     private String content;
 

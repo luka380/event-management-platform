@@ -3,6 +3,8 @@ package com.example.eventplatform.it;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +37,26 @@ class CommentIT {
 
         assertEquals("Test User", creator.post("/events/" + event + "/comments",
                 Map.of("authorName", "Somebody Else", "text", "Hi")).expect(201).get("authorName").asText());
+    }
+
+    @Test
+    void showsWhetherACommentComesFromTheOrganizerStaffOrAGuest() {
+        Api organizer = Api.creator();
+        String path = "/events/" + organizer.createEvent(Map.of()) + "/comments";
+        organizer.post(path, Map.of("text", "1")).expect(201);
+        Api.creator().post(path, Map.of("text", "2")).expect(201);
+        Api.admin().post(path, Map.of("text", "3")).expect(201);
+        // Uses the name of the organizer, and tries to claim the mark as well.
+        Api.visitor().post(path, "{\"authorName\":\"Test User\",\"text\":\"4\"}").expect(201);
+        int claimed = Api.visitor().post(path, Map.of("authorName", "Test User", "text", "5",
+                "authorType", "ORGANIZER")).status();
+
+        List<String> types = new ArrayList<>(Api.visitor().get(path).expect(200).get("items")
+                .findValuesAsText("authorType"));
+        if (claimed == 201) {
+            assertEquals("GUEST", types.removeFirst());
+        }
+        assertEquals(List.of("GUEST", "STAFF", "STAFF", "ORGANIZER"), types);
     }
 
     @Test

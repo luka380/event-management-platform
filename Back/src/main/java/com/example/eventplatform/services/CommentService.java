@@ -9,6 +9,8 @@ import com.example.eventplatform.model.dto.CommentRequestDTO;
 import com.example.eventplatform.model.dto.PageDTO;
 import com.example.eventplatform.model.dto.ReactionCountDTO;
 import com.example.eventplatform.model.entity.Comment;
+import com.example.eventplatform.model.entity.CommentAuthor;
+import com.example.eventplatform.model.entity.Event;
 import com.example.eventplatform.model.entity.RegisteredUser;
 import com.example.eventplatform.security.CurrentUser;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -43,8 +45,10 @@ public class CommentService {
     }
 
     public CommentDTO addComment(Long eventId, CommentRequestDTO request) {
+        Event event = access.find(eventId);
         Comment comment = new Comment();
-        comment.setEvent(access.find(eventId));
+        comment.setEvent(event);
+        comment.setAuthorType(CommentAuthor.of(currentUser.getRegistered(), event));
         comment.setAuthor(authorName(request));
         comment.setContent(request.text().strip());
         comment.setCreatedAt(Instant.now());
