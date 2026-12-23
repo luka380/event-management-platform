@@ -1,11 +1,13 @@
 package com.example.eventplatform.it;
 
+import com.github.dockerjava.api.DockerClient;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.startupcheck.StartupCheckStrategy;
+import org.testcontainers.containers.wait.strategy.AbstractWaitStrategy;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -64,7 +66,7 @@ class StartupIT {
     }
 
     @Test
-    void theContainerStopsWhenARequiredSettingIsMissing() throws Exception {
+    void theContainerStopsWhenARequiredSettingIsMissing() {
         try (TestServer server = new TestServer()) {
             server.backend.withEnv("JWT_SECRET", "").withEnv("ADMIN_PASSWORD", "");
             assertStops(server, "not set, see README.md: JWT_SECRET ADMIN_PASSWORD");
@@ -72,7 +74,7 @@ class StartupIT {
     }
 
     @Test
-    void theContainerStopsWhenTheApplicationCannotStart() throws Exception {
+    void theContainerStopsWhenTheApplicationCannotStart() {
         try (TestServer server = new TestServer()) {
             server.startStorage();
             server.backend.withEnv("ADMIN_PASSWORD", "short");
@@ -82,22 +84,26 @@ class StartupIT {
         }
     }
 
-    private static void assertStops(TestServer server, String message) throws InterruptedException {
-        server.backend.waitingFor(Wait.forLogMessage(".*" + message + ".*", 1)
-                .withStartupTimeout(Duration.ofMinutes(4)));
-        try {
-            server.backend.start();
-        } catch (Exception e) {
-            // The container may already be gone when Testcontainers looks at it.
-        }
-        long deadline = System.nanoTime() + Duration.ofMinutes(1).toNanos();
-        while (Objects.requireNonNull(server.backend.getCurrentContainerInfo().getState()).getRunning() == Boolean.TRUE
-                && System.nanoTime() < deadline) {
-            Thread.sleep(200);
-        }
-        assertEquals(Map.of("running", false, "exitCode", 1L), Map.of(
-                "running", server.backend.getCurrentContainerInfo().getState().getRunning(),
-                "exitCode", server.backend.getCurrentContainerInfo().getState().getExitCodeLong()));
+    /** Waits for the container to end by itself, which Testcontainers normally treats as a failed start. */
+    private static void assertStops(TestServer server, String message) {
+        server.backend.withStartupCheckStrategy(new StartupCheckStrategy() {
+            @Override
+            public StartupStatus checkStartupState(DockerClient docker, String containerId) {
+                return Boolean.TRUE.equals(getCurrentState(docker, containerId).getRunning())
+                        ? StartupStatus.NOT_YET_KNOWN : StartupStatus.SUCCESSFUL;
+            }
+        }.withTimeout(Duration.ofMinutes(4)));
+        server.backend.waitingFor(new AbstractWaitStrategy() {
+            @Override
+            protected void waitUntilReady() {
+                // Nothing to wait for, the container has already ended.
+            }
+        });
+        // Otherwise Testcontainers waits for the port of a container that no longer runs.
+        server.backend.setExposedPorts(List.of());
+        server.backend.start();
+
+        assertEquals(1, server.backend.getCurrentContainerInfo().getState().getExitCodeLong());
         assertTrue(server.backend.getLogs().contains(message));
     }
 

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AppConfigTest {
     private final Map<String, String> env = new HashMap<>(Map.of(
-            "JWT_SECRET", "x", "REDIS_HOST", "redis", "REDIS_PASSWORD", "x"));
+            "JWT_SECRET", "x".repeat(32), "REDIS_HOST", "redis", "REDIS_PASSWORD", "x"));
     private final AppConfig config = new AppConfig(env);
 
     @Test
@@ -39,7 +39,7 @@ class AppConfigTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"REDIS_PORT,abc", "COOKIE_SECURE,yes", "DEMO_DATA,1", "EVENT_TIME_ZONE,Mars/Base"})
+    @CsvSource({"JWT_SECRET,too-short", "REDIS_PORT,abc", "COOKIE_SECURE,yes", "DEMO_DATA,1", "EVENT_TIME_ZONE,Mars/Base"})
     void aWrongValueStopsTheStart(String name, String value) {
         env.put(name, value);
         assertTrue(assertThrows(IllegalStateException.class, config::validate).getMessage().startsWith(name));

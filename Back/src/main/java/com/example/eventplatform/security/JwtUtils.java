@@ -35,7 +35,8 @@ public final class JwtUtils {
     private JwtUtils() {
     }
 
-    static SecretKey loadKey(String secret) {
+    /** @throws IllegalStateException when the secret is missing or too short to be safe */
+    public static SecretKey loadKey(String secret) {
         byte[] bytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < MIN_SECRET_BYTES) {
             throw new IllegalStateException(AppConfig.JWT_SECRET + " must be set to at least " + MIN_SECRET_BYTES

@@ -1,5 +1,6 @@
 package com.example.eventplatform.config;
 
+import com.example.eventplatform.security.JwtUtils;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.time.DateTimeException;
@@ -23,7 +24,7 @@ public class AppConfig {
 
     /** Reads every setting once, so that a missing or wrong one stops the start and not a later request. */
     public void validate() {
-        required(JWT_SECRET);
+        JwtUtils.loadKey(required(JWT_SECRET));
         getRedisHost();
         getRedisPort();
         getRedisPassword();
