@@ -11,7 +11,9 @@ counters, React 19, TypeScript, Tailwind CSS.
 
 ## Backend setup
 
-1. Start PostgreSQL, and Redis on `localhost:6379`. **Use a separate Redis instance:** the
+You need Java 21, Maven 3.9 and WildFly 42, which supports Jakarta EE 11.
+
+1. Start PostgreSQL 18, and Redis 8.2 on `localhost:6379`. **Use a separate Redis instance:** the
    application clears it completely on startup.
 2. In WildFly, create a datasource with the JNDI name `java:jboss/datasources/PostgresDS` that points
    to your database. The database user and password are stored there, not in this repository.
