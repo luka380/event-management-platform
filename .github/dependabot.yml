@@ -15,11 +15,23 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Follows the version of Node.js, which stays on a long-term release.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint has to support a new version first.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker
     directories: ["/Back", "/Front"]
     schedule:
       interval: weekly
+    ignore:
+      # Node.js 24 and Java 21 are long-term releases. Moving to the next one is a decision, not an update.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: maven
 
   - package-ecosystem: docker-compose
     directory: "/"
@@ -29,8 +41,9 @@ updates:
       # Major versions of databases need a planned upgrade. PostgreSQL cannot even read the old data directory.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+      # Redis 8.2 is supported until 2030, longer than the versions after it.
       - dependency-name: redis
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: "/"
