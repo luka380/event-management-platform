@@ -5,7 +5,6 @@ import com.example.eventplatform.errors.ErrorCode;
 import com.example.eventplatform.model.entity.BaseUser;
 import com.example.eventplatform.model.entity.RegisteredUser;
 import com.example.eventplatform.services.UserService;
-import io.jsonwebtoken.JwtException;
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
@@ -61,22 +60,16 @@ public class AuthenticationFilter implements ContainerRequestFilter, ContainerRe
 
     /** Status and version come from the database, so deactivating a user takes effect on their next request. */
     private RegisteredUser findUser(String token) {
-        try {
-            JwtUtils.Token login = JwtUtils.parseToken(token, JwtUtils.Kind.LOGIN);
-            return userService.findRegistered(login.userId())
-                    .filter(user -> user.isActive() && user.getTokenVersion() == login.version())
-                    .orElse(null);
-        } catch (JwtException e) {
-            return null;
-        }
+        return JwtUtils.parseToken(token, JwtUtils.Kind.LOGIN)
+                .flatMap(login -> userService.findRegistered(login.userId())
+                        .filter(user -> user.isActive() && user.getTokenVersion() == login.version()))
+                .orElse(null);
     }
 
     private BaseUser findVisitor(String token) {
-        try {
-            return userService.findVisitor(JwtUtils.parseToken(token, JwtUtils.Kind.VISITOR).userId()).orElse(null);
-        } catch (JwtException e) {
-            return null;
-        }
+        return JwtUtils.parseToken(token, JwtUtils.Kind.VISITOR)
+                .flatMap(visitor -> userService.findVisitor(visitor.userId()))
+                .orElse(null);
     }
 
     /** Also removes the login cookie, so the next request comes from an ordinary visitor. */

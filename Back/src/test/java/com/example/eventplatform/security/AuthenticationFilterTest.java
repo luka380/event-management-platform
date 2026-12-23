@@ -163,7 +163,7 @@ class AuthenticationFilterTest {
         currentUser.setNewVisitor(storedVisitor(UserStatus.ACTIVE));
         filter.filter(context, response);
         NewCookie cookie = (NewCookie) headers.getFirst("Set-Cookie");
-        assertEquals(VISITOR_ID, JwtUtils.parseToken(cookie.getValue(), JwtUtils.Kind.VISITOR).userId());
+        assertEquals(VISITOR_ID, JwtUtils.parseToken(cookie.getValue(), JwtUtils.Kind.VISITOR).orElseThrow().userId());
         assertTrue(cookie.isHttpOnly() && cookie.isSecure());
     }
 
