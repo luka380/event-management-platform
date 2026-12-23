@@ -1,1 +1,29 @@
-# Veb_Ispitni_Projekat
+# Event Management Platform
+
+Web application for publishing events: categories, tags, comments, likes and dislikes, sign-ups with
+limited capacity, and an admin area for events, categories and users. University exam project.
+
+**Stack:** Jakarta EE (REST, CDI, JPA with Hibernate), PostgreSQL, Redis for view and reaction
+counters, React 19, TypeScript, Tailwind CSS.
+
+> **Status:** work in progress. The frontend is missing its `index.html`, so it does not start yet,
+> and passwords still use a weak hash. Do not deploy this version.
+
+## Backend setup
+
+1. Start PostgreSQL, and Redis on `localhost:6379`. **Use a separate Redis instance:** the
+   application clears it completely on startup.
+2. In WildFly, create a datasource with the JNDI name `java:jboss/datasources/PostgresDS` that points
+   to your database. The database user and password are stored there, not in this repository.
+3. Set the variables below in the environment WildFly starts from.
+4. Build and deploy `target/Ispitni_Projekat_F-1.0-SNAPSHOT.war`:
+
+```bash
+cd Back && mvn package
+```
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET` | yes | Signs login tokens, at least 32 characters. Generate with `openssl rand -hex 32` |
+
+Tables are created automatically on first start.

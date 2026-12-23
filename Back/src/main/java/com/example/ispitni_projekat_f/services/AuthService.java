@@ -2,6 +2,7 @@ package com.example.ispitni_projekat_f.services;
 
 import com.example.ispitni_projekat_f.model.dto.UserDTO;
 import com.example.ispitni_projekat_f.model.dto.UserLoginDTO;
+import com.example.ispitni_projekat_f.model.entity.UserStatus;
 import com.example.ispitni_projekat_f.security.AppSecurityContext;
 import com.example.ispitni_projekat_f.utils.CurrentUser;
 import com.example.ispitni_projekat_f.utils.JwtUtils;
@@ -25,9 +26,9 @@ public class AuthService {
     public String returnJWTLogin(UserLoginDTO userLoginDTO) {
         UserDTO userDTO = userService.getUserByEmail(userLoginDTO.getEmail());
 
-        if (!Objects.equals(hashPassword(userLoginDTO.getPassword(), "salty"), userDTO.getPassword())) {
-            if (userDTO.getPassword() != 123)
-                return null;
+        if (userDTO == null || userDTO.getUserStatus() != UserStatus.ACTIVE || userDTO.getPassword() == null
+                || !Objects.equals(hashPassword(userLoginDTO.getPassword(), "salty"), userDTO.getPassword())) {
+            return null;
         }
 
         return JwtUtils.generateToken(userDTO);

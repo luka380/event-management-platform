@@ -6,12 +6,23 @@ import com.example.ispitni_projekat_f.model.entity.UserType;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
 
 public class JwtUtils {
-    private static final String SECRET = "REMOVED_EVENTS_JWT";
-    private static final Key KEY = Keys.hmacShaKeyFor(SECRET.getBytes());
+    private static final String SECRET_VARIABLE = "JWT_SECRET";
+    private static final int MIN_SECRET_BYTES = 32;
+    private static final Key KEY = loadKey(System.getenv(SECRET_VARIABLE));
+
+    static Key loadKey(String secret) {
+        byte[] bytes = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    SECRET_VARIABLE + " must be set to at least " + MIN_SECRET_BYTES + " characters, see README.md");
+        }
+        return Keys.hmacShaKeyFor(bytes);
+    }
 
     public static String generateToken(UserDTO user) {
         if (user.getUserType() == UserType.ANONYMOUS) {

@@ -53,7 +53,9 @@ public class AuthentificationFilter implements ContainerRequestFilter {
             try {
                 int sessionId = Integer.parseInt(jsessionid);
                 userDTO = userService.getUserById(sessionId);
-                if (userDTO == null) {
+                // The cookie holds a plain user id, so it may only identify anonymous visitors.
+                // Registered users must present a signed token.
+                if (userDTO == null || userDTO.getUserType() != UserType.ANONYMOUS) {
                     userDTO = getNewUserAndCookie();
                 }
             } catch (NumberFormatException nfe) {
