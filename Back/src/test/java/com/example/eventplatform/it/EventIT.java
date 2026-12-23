@@ -1,5 +1,6 @@
 package com.example.eventplatform.it;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
@@ -118,6 +119,46 @@ class EventIT {
         change(creator, "categoryId", 0).expectError(404, "NOT_FOUND");
         Api.visitor().get("/events/top?days=61").expectError(400, "VALIDATION_FAILED");
         Api.visitor().get("/events/0").expectError(404, "NOT_FOUND");
+    }
+
+    @Test
+    void refusesTextAndDatesTheDatabaseCannotStore() {
+        Api creator = Api.creator();
+        long event = creator.createEvent(Map.of("maxCapacity", 5));
+        // A NUL character, and half of a character that needs two.
+        for (String bad : List.of("a\\u0000b", "a\\ud800b")) {
+            for (String field : List.of("title", "description", "location", "tags")) {
+                Map<String, Object> body = creator.eventBody();
+                body.put(field, field.equals("tags") ? List.of("BAD") : "BAD");
+                assertRefused(creator.post("/events", withText(body, bad)), field);
+            }
+            assertRefused(creator.post("/categories", withText(Map.of("name", "BAD", "description", "x"), bad)), "name");
+            assertRefused(creator.post("/events/" + event + "/comments", withText(Map.of("text", "BAD"), bad)), "text");
+            assertRefused(Api.visitor().post("/events/" + event + "/comments",
+                    withText(Map.of("authorName", "BAD", "text", "x"), bad)), "authorName");
+            assertRefused(Api.visitor().post("/auth/login",
+                    withText(Map.of("email", "BAD", "password", "x"), bad)), "email");
+            assertRefused(Api.visitor().post("/auth/login",
+                    withText(Map.of("email", "a@example.com", "password", "BAD"), bad)), "password");
+        }
+        assertRefused(Api.visitor().get("/events?search=a%00b"), "search");
+        assertRefused(Api.visitor().get("/events?tag=%00"), "tag");
+        assertRefused(change(creator, "startsAt", "+300000-01-01T10:00"), "startsAt");
+        assertRefused(change(creator, "startsAt", "+10000-01-01T00:00"), "startsAt");
+        change(creator, "startsAt", "9999-12-31T23:59").expect(201);
+    }
+
+    private static String withText(Map<String, Object> body, String escaped) {
+        try {
+            return TestServer.JSON.writeValueAsString(body).replace("BAD", escaped);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void assertRefused(Api.Answer answer, String field) {
+        answer.expectError(400, "VALIDATION_FAILED");
+        assertTrue(answer.body().get("fields").has(field), field + ": " + answer.body());
     }
 
     @Test

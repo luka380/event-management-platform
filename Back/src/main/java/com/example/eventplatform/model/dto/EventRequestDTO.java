@@ -1,5 +1,7 @@
 package com.example.eventplatform.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -18,4 +20,10 @@ public record EventRequestDTO(
         @NotNull Long categoryId,
         @Min(1) @Max(1_000_000) Integer maxCapacity,
         @NotNull @Size(max = 10) List<@NotBlank @Size(max = 50) String> tags) {
+
+    @JsonIgnore
+    @AssertTrue(message = "must be before the year 10000")
+    public boolean isStartsAtAcceptable() {
+        return startsAt == null || startsAt.getYear() < 10_000;
+    }
 }
