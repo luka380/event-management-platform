@@ -18,7 +18,7 @@ public class AppConfig {
         this(System.getenv());
     }
 
-    AppConfig(Map<String, String> env) {
+    public AppConfig(Map<String, String> env) {
         this.env = env;
     }
 

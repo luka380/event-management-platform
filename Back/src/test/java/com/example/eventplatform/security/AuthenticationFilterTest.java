@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -44,7 +45,7 @@ class AuthenticationFilterTest {
         filter.userService = userService;
         filter.currentUser = currentUser;
         filter.cookies = new Cookies();
-        filter.cookies.config = new AppConfig();
+        filter.cookies.config = new AppConfig(Map.of());
         when(userService.findRegistered(any())).thenReturn(Optional.empty());
         when(userService.findVisitor(any())).thenReturn(Optional.empty());
     }
@@ -122,15 +123,6 @@ class AuthenticationFilterTest {
     void aVisitorTokenDoesNotLogAnybodyIn() {
         AnonymousUser visitor = storedVisitor(UserStatus.ACTIVE);
         sendCookies(new Cookie.Builder(Cookies.LOGIN).value(JwtUtils.generateToken(visitor)).build());
-
-        filter.filter(context);
-
-        assertRejected();
-    }
-
-    @Test
-    void rejectsAnInactiveAnonymousVisitor() {
-        sendCookies(visitorCookie(storedVisitor(UserStatus.INACTIVE)));
 
         filter.filter(context);
 

@@ -47,13 +47,8 @@ public class AuthenticationFilter implements ContainerRequestFilter, ContainerRe
             }
             currentUser.set(user);
         } else if (visitorToken != null) {
-            BaseUser visitor = findVisitor(visitorToken);
-            if (visitor != null && !visitor.isActive()) {
-                reject(request);
-                return;
-            }
             // An unknown visitor simply becomes a new one when they first do something that is counted.
-            currentUser.set(visitor);
+            currentUser.set(findVisitor(visitorToken));
         }
     }
 

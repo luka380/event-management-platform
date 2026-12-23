@@ -73,6 +73,20 @@ class UserIT {
     }
 
     @Test
+    void visitorsAreNotAccountsAndCannotBeChanged() throws Exception {
+        long event = Api.creator().createEvent(Map.of());
+        Api visitor = Api.visitor();
+        visitor.post("/events/" + event + "/view", null).expect(204);
+        String path = "/users/" + TestServer.shared()
+                .sqlValue("SELECT user_id FROM usereventtracking WHERE event_id = " + event);
+
+        Api admin = Api.admin();
+        admin.post(path + "/deactivate", null).expectError(404, "NOT_FOUND");
+        admin.put(path, Api.user("x@example.com", "ADMIN")).expectError(404, "NOT_FOUND");
+        admin.delete(path).expectError(404, "NOT_FOUND");
+    }
+
+    @Test
     void refusesBadInput() {
         Api admin = Api.admin();
         String taken = Api.createUser("EVENT_CREATOR").get("email").asText();
