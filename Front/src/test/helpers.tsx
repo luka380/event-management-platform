@@ -3,6 +3,7 @@ import type {ReactNode} from "react";
 import {MemoryRouter, useLocation} from "react-router";
 import {vi} from "vitest";
 import {type Auth, AuthContext} from "../AuthContext.ts";
+import {LanguageProvider} from "../i18n/LanguageProvider.tsx";
 import type {EventDetails, Page, User} from "../models.ts";
 
 export interface Call {
@@ -55,7 +56,9 @@ export function renderPage(content: ReactNode, {user = null, path = "/", auth = 
     const value: Auth = {user, login: vi.fn(), logout: vi.fn(), refresh: vi.fn(), ...auth};
     return render(
         <MemoryRouter initialEntries={[path]}>
-            <AuthContext value={value}>{content}<Location/></AuthContext>
+            <LanguageProvider>
+                <AuthContext value={value}>{content}<Location/></AuthContext>
+            </LanguageProvider>
         </MemoryRouter>,
     );
 }

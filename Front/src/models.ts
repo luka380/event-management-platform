@@ -50,9 +50,13 @@ export interface RankedEvent {
     count: number;
 }
 
+/** Who wrote a comment: the author of the event, somebody else with an account, or anybody at all. */
+export type CommentAuthor = "ORGANIZER" | "STAFF" | "GUEST";
+
 export interface Comment {
     id: number;
     authorName: string;
+    authorType: CommentAuthor;
     text: string;
     createdAt: string;
     likes: number;
@@ -70,4 +74,8 @@ export interface Page<T> {
     total: number;
     page: number;
     size: number;
+}
+
+export function fullName(person: { firstName: string; lastName: string }): string {
+    return `${person.firstName} ${person.lastName}`;
 }

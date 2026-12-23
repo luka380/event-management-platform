@@ -60,6 +60,14 @@ describe("events", () => {
     });
 });
 
+it.each(["edit", "sign-ups"])("refuses the %s page of somebody else's event before anything is filled in", async (name) => {
+    mockServer({...CATEGORIES, "GET events/5": ok({...event, author: admin}), "GET events/5/rsvps?page=0&size=50": error(403, "FORBIDDEN")});
+    show(`/ems/events/5/${name}`, creator);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nemate dozvolu za ovu radnju.");
+    expect(screen.queryByLabelText("Naslov")).not.toBeInTheDocument();
+    expect(screen.queryByText("Koncert")).not.toBeInTheDocument();
+});
+
 describe("categories", () => {
     it("explains why a category cannot be deleted, and does nothing when the dialog is closed", async () => {
         const calls = mockServer({

@@ -9,11 +9,12 @@ import {Form} from "../Components/Form.tsx";
 import {Modal} from "../Components/Modal.tsx";
 import {PagedList} from "../Components/PagedList.tsx";
 import {Section} from "../Components/Section.tsx";
-import type {User} from "../models.ts";
-import {fullName, USER_STATUSES, USER_TYPES} from "../texts.ts";
+import {fullName, type User} from "../models.ts";
 import {toApiError} from "../useData.ts";
+import {useLanguage} from "../i18n/LanguageContext.ts";
 
 export function EmsUsers({currentUserId}: { currentUserId: number }) {
+    const {t} = useLanguage();
     const [version, setVersion] = useState(0);
     const [editing, setEditing] = useState<User | "new">();
     const [deleting, setDeleting] = useState<User>();
@@ -36,9 +37,9 @@ export function EmsUsers({currentUserId}: { currentUserId: number }) {
     }
 
     return (
-        <Section title="Korisnici" right={<Button variant="primary" onClick={() => setEditing("new")}>Novi korisnik</Button>}>
+        <Section title={t.users} right={<Button variant="primary" onClick={() => setEditing("new")}>{t.newUser}</Button>}>
             {error && <ErrorMessage error={error}/>}
-            <PagedList<User> path="users" size={20} version={version} empty="Nema korisnika.">
+            <PagedList<User> path="users" size={20} version={version} empty={t.noUsers}>
                 {(users) => (
                     <ul className="divide-y divide-gray-200">
                         {users.map((user) => (
@@ -47,23 +48,23 @@ export function EmsUsers({currentUserId}: { currentUserId: number }) {
                                     <p className="font-medium wrap-anywhere text-gray-900">{fullName(user)}</p>
                                     <p className="text-sm wrap-anywhere text-gray-600">{user.email}</p>
                                     <p className="text-xs text-gray-600">
-                                        {USER_TYPES[user.userType]} ·{" "}
+                                        {t.userTypes[user.userType]} ·{" "}
                                         <span className={user.userStatus === "ACTIVE" ? "text-green-700" : "text-red-700"}>
-                                            {USER_STATUSES[user.userStatus]}
+                                            {t.userStatuses[user.userStatus]}
                                         </span>
                                     </p>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    <Button aria-label={`Izmeni: ${user.email}`} onClick={() => setEditing(user)}>Izmeni</Button>
+                                    <Button aria-label={t.editItem(user.email)} onClick={() => setEditing(user)}>{t.edit}</Button>
                                     {(user.userType !== "ADMIN" || user.userStatus === "INACTIVE") && (
                                         <Button onClick={() => toggleStatus(user)}
-                                                aria-label={`${user.userStatus === "ACTIVE" ? "Deaktiviraj" : "Aktiviraj"}: ${user.email}`}>
-                                            {user.userStatus === "ACTIVE" ? "Deaktiviraj" : "Aktiviraj"}
+                                                aria-label={user.userStatus === "ACTIVE" ? t.deactivateItem(user.email) : t.activateItem(user.email)}>
+                                            {user.userStatus === "ACTIVE" ? t.deactivate : t.activate}
                                         </Button>
                                     )}
                                     {user.id !== currentUserId && (
-                                        <Button variant="danger" aria-label={`Obriši: ${user.email}`}
-                                                onClick={() => setDeleting(user)}>Obriši</Button>
+                                        <Button variant="danger" aria-label={t.removeItem(user.email)}
+                                                onClick={() => setDeleting(user)}>{t.remove}</Button>
                                     )}
                                 </div>
                             </li>
@@ -77,9 +78,9 @@ export function EmsUsers({currentUserId}: { currentUserId: number }) {
             )}
             {deleting && (
                 <ConfirmDialog
-                    title="Brisanje korisnika"
-                    text={`Nalog ${deleting.email} će biti trajno obrisan.`}
-                    confirmLabel="Obriši korisnika"
+                    title={t.deleteUserTitle}
+                    text={t.deleteUserText(deleting.email)}
+                    confirmLabel={t.deleteUser}
                     onClose={() => setDeleting(undefined)}
                     onConfirm={async () => {
                         await api(`users/${deleting.id}`, "DELETE");
@@ -98,6 +99,7 @@ function UserDialog({user, isSelf, onSaved, onClose}: {
     onClose: () => void;
 }) {
     const {refresh} = useAuth();
+    const {t} = useLanguage();
     const [fields, setFields] = useState({
         firstName: user?.firstName ?? "",
         lastName: user?.lastName ?? "",
@@ -124,23 +126,23 @@ function UserDialog({user, isSelf, onSaved, onClose}: {
     }
 
     return (
-        <Modal title={user ? "Izmena korisnika" : "Novi korisnik"} onClose={onClose}>
-            <Form submitLabel="Sačuvaj" onSubmit={save}>
-                <Input label="Ime" required maxLength={100} autoComplete="off" {...bind("firstName")}/>
-                <Input label="Prezime" required maxLength={100} autoComplete="off" {...bind("lastName")}/>
-                <Input label="Email" type="email" required maxLength={255} autoComplete="off" {...bind("email")}/>
+        <Modal title={user ? t.editUser : t.newUser} onClose={onClose}>
+            <Form submitLabel={t.save} onSubmit={save}>
+                <Input label={t.firstName} required maxLength={100} autoComplete="off" {...bind("firstName")}/>
+                <Input label={t.lastName} required maxLength={100} autoComplete="off" {...bind("lastName")}/>
+                <Input label={t.email} type="email" required maxLength={255} autoComplete="off" {...bind("email")}/>
                 {!isSelf && (
-                    <Select label="Tip" {...bind("userType")}>
-                        <option value="EVENT_CREATOR">{USER_TYPES.EVENT_CREATOR}</option>
-                        <option value="ADMIN">{USER_TYPES.ADMIN}</option>
+                    <Select label={t.role} {...bind("userType")}>
+                        <option value="EVENT_CREATOR">{t.userTypes.EVENT_CREATOR}</option>
+                        <option value="ADMIN">{t.userTypes.ADMIN}</option>
                     </Select>
                 )}
-                <Input label={user ? "Nova lozinka" : "Lozinka"} type="password" required={!user} minLength={10} maxLength={72}
+                <Input label={user ? t.newPassword : t.password} type="password" required={!user} minLength={10} maxLength={72}
                        autoComplete="new-password" {...bind("password")}
-                       hint={!user ? "Najmanje 10 znakova." : isSelf
-                           ? "Ostavite prazno da ostane ista. Posle promene se prijavljujete ponovo."
-                           : "Ostavite prazno da ostane ista. Promena odjavljuje korisnika."}/>
-                <Input label="Ponovljena lozinka" type="password" required={!user || fields.password !== ""}
+                       hint={!user ? t.passwordHint : isSelf
+                           ? t.ownPasswordHint
+                           : t.otherPasswordHint}/>
+                <Input label={t.repeatPassword} type="password" required={!user || fields.password !== ""}
                        autoComplete="new-password" {...bind("repeated")}/>
             </Form>
         </Modal>

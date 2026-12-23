@@ -52,8 +52,8 @@ test("cannot manage the events of others or the users", async ({page, request}) 
     await expect(page.getByRole("link", {name: "Izmeni"})).toHaveCount(0);
 
     await page.goto(`/ems/events/${event.id}/edit`);
-    await page.getByRole("button", {name: "Sačuvaj"}).click();
     await expect(page.getByRole("alert")).toHaveText("Nemate dozvolu za ovu radnju.");
+    await expect(page.getByRole("button", {name: "Sačuvaj"})).toHaveCount(0);
     await page.goto(`/ems/events/${event.id}/sign-ups`);
     await expect(page.getByRole("alert")).toContainText("Nemate dozvolu za ovu radnju.");
 
@@ -82,7 +82,7 @@ test("sees who signed up and removes a comment", async ({page, request}) => {
     await page.getByLabel("Komentar").fill("Za brisanje");
     await page.getByRole("button", {name: "Objavi komentar"}).click();
     const comment = page.getByRole("listitem").filter({hasText: "Za brisanje"});
-    await expect(comment).toContainText(`${user.firstName} ${user.lastName}`);
+    await expect(comment).toContainText(`${user.firstName} ${user.lastName} Organizator događaja`);
     await comment.getByRole("button", {name: "Obriši"}).click();
     await page.getByRole("dialog").getByRole("button", {name: "Obriši komentar"}).click();
     await expect(page.getByText("Još nema komentara.")).toBeVisible();

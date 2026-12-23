@@ -1,9 +1,10 @@
-import {render, screen} from "@testing-library/react";
+import {render, screen, waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {MemoryRouter} from "react-router";
 import {expect, it} from "vitest";
 import App from "./App.tsx";
 import {AuthProvider} from "./AuthProvider.tsx";
+import {LanguageProvider} from "./i18n/LanguageProvider.tsx";
 import {admin, done, error, event, mockServer, ok, page} from "./test/helpers.tsx";
 
 const HOME = {
@@ -13,7 +14,7 @@ const HOME = {
 const visitor = ok({id: null, userType: "ANONYMOUS"});
 
 function start(path = "/") {
-    render(<MemoryRouter initialEntries={[path]}><AuthProvider><App/></AuthProvider></MemoryRouter>);
+    render(<MemoryRouter initialEntries={[path]}><LanguageProvider><AuthProvider><App/></AuthProvider></LanguageProvider></MemoryRouter>);
 }
 
 it("logs in, shows the management area, and logs out", async () => {
@@ -37,6 +38,37 @@ it("logs in, shows the management area, and logs out", async () => {
 
     await user.click(screen.getByRole("button", {name: "Odjava"}));
     expect(await screen.findByRole("button", {name: "Prijava"})).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("shows the own reaction right after logging in on an event page", async () => {
+    let loggedIn = false;
+    mockServer({
+        "GET auth": visitor,
+        "POST auth/login": () => {
+            loggedIn = true;
+            return ok(admin);
+        },
+        "POST events/5/view": done,
+        "GET events/5": () => ok({...event, myReaction: loggedIn ? "LIKE" : "NO_ACTION"}),
+        "GET events/5/similar": ok([]),
+        "GET events/5/comments?page=0&size=10": () => ok(page([{
+            id: 9, authorName: "Mina", authorType: "GUEST", text: "Zdravo", createdAt: event.createdAt, likes: 7,
+            dislikes: 0, myReaction: loggedIn ? "LIKE" : "NO_ACTION",
+        }])),
+    });
+    start("/events/5");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("button", {name: "Sviđa mi se (2)"})).toHaveAttribute("aria-pressed", "false");
+    await user.click(screen.getByRole("button", {name: "Prijava"}));
+    await user.type(screen.getByLabelText("Email"), admin.email);
+    await user.type(screen.getByLabelText("Lozinka"), "a password for tests");
+    await user.click(screen.getByRole("button", {name: "Prijavi se"}));
+
+    await waitFor(() => expect(screen.getByRole("button", {name: "Sviđa mi se (2)"}))
+        .toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(screen.getByRole("button", {name: "Sviđa mi se (7)"}))
+        .toHaveAttribute("aria-pressed", "true"));
 });
 
 it("explains why a login was refused and keeps the dialog open", async () => {

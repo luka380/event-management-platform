@@ -6,12 +6,14 @@ import {PagedList} from "../Components/PagedList.tsx";
 import {Section} from "../Components/Section.tsx";
 import type {EventSummary, RankedEvent} from "../models.ts";
 import {useData} from "../useData.ts";
+import {useLanguage} from "../i18n/LanguageContext.ts";
 
 export function HomePage() {
+    const {t} = useLanguage();
     return (
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_18rem]">
-            <Section title="Najnoviji događaji">
-                <PagedList<EventSummary> path="events" size={12} empty="Još nema događaja.">
+            <Section title={t.newestEvents}>
+                <PagedList<EventSummary> path="events" size={12} empty={t.noEvents}>
                     {(events) => <EventGrid events={events}/>}
                 </PagedList>
             </Section>
@@ -21,9 +23,10 @@ export function HomePage() {
 }
 
 function MostReacted() {
+    const {t} = useLanguage();
     const {data, error, reload} = useData("events/most-reacted", () => api<RankedEvent[]>("events/most-reacted"));
     return (
-        <Section title="Najviše reakcija" part>
+        <Section title={t.mostReacted} part>
             {error ? <ErrorMessage error={error} onRetry={reload}/> : !data ? <Loading/> : (
                 <ol className="space-y-3 text-sm">
                     {data.map(({event, count}) => (
@@ -31,10 +34,10 @@ function MostReacted() {
                             <Link to={`/events/${event.id}`} className="font-medium wrap-anywhere text-indigo-700 hover:underline">
                                 {event.title}
                             </Link>
-                            <span className="block text-xs text-gray-600">Reakcija: {count}</span>
+                            <span className="block text-xs text-gray-600">{t.reactions(count)}</span>
                         </li>
                     ))}
-                    {data.length === 0 && <li className="text-gray-600">Još nema reakcija.</li>}
+                    {data.length === 0 && <li className="text-gray-600">{t.noReactions}</li>}
                 </ol>
             )}
         </Section>

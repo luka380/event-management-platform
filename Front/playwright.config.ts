@@ -11,6 +11,8 @@ export default defineConfig({
     reporter: process.env.CI ? [["list"], ["html", {open: "never"}]] : "list",
     use: {
         baseURL: process.env.BASE_URL ?? `http://localhost:${process.env.WEB_PORT || 8088}`,
+        // Most tests use the Serbian texts, language.spec.ts the English ones.
+        locale: "sr-Latn-RS",
         trace: "retain-on-failure",
     },
     projects: [

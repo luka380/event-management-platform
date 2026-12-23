@@ -1,7 +1,9 @@
 import {describe, expect, it, vi} from "vitest";
 import {api, ApiError, fetchAllCategories, queryParams, recordView, setOnSessionEnd} from "./api.ts";
 import {done, error, mockServer, ok, page} from "./test/helpers.tsx";
-import {errorText} from "./texts.ts";
+import {errorText} from "./i18n/errorText.ts";
+import {en} from "./i18n/en.ts";
+import {sr} from "./i18n/sr.ts";
 
 describe("api", () => {
     it("sends JSON and returns the body, or nothing for an empty answer", async () => {
@@ -15,7 +17,9 @@ describe("api", () => {
         mockServer({"GET events": error(400, "VALIDATION_FAILED", {title: "must not be blank"})});
         const failure = await api("events").catch((e: unknown) => e) as ApiError;
         expect(failure).toBeInstanceOf(ApiError);
-        expect(errorText(failure)).toBe("Neka polja nisu ispravno popunjena: naslov.");
+        expect(errorText(failure, sr)).toBe("Neka polja nisu ispravno popunjena: naslov.");
+        expect(errorText(failure, en)).toBe("Some fields are not filled in correctly: title.");
+        expect(errorText(new ApiError("SOMETHING_NEW"), en)).toBe(en.errors.UNEXPECTED);
     });
 
     it("copes with answers that are not from the application, and with none at all", async () => {

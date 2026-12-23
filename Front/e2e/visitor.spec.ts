@@ -24,6 +24,28 @@ test("finds an event by text, category and tag", async ({page, request}) => {
     await expect(page.getByText("Nijedan događaj ne odgovara pretrazi.")).toBeVisible();
 });
 
+test("keeps the page of a list when going back and after a reload", async ({page, request}) => {
+    const setup = await new Setup(request).login();
+    const {categoryId} = await setup.event();
+    for (let i = 0; i < 12; i++) await setup.event({categoryId});
+
+    await page.goto(`/categories/${categoryId}`);
+    await page.getByRole("button", {name: "Sledeća"}).click();
+    await expect(page).toHaveURL(/\?page=2$/);
+    const event = page.getByRole("main").getByRole("listitem").getByRole("link");
+    await expect(event).toHaveCount(1);
+    // The start of the list, and not only the buttons below it.
+    await expect(event).toBeInViewport();
+
+    await event.click();
+    await expect(page.getByRole("heading", {name: "Komentari"})).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("Strana 2 od 2")).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Strana 2 od 2")).toBeVisible();
+    await expect(event).toHaveCount(1);
+});
+
 test("likes an event once and can take it back", async ({page, request}) => {
     const event = await (await new Setup(request).login()).event();
     await page.goto(`/events/${event.id}`);
@@ -54,6 +76,7 @@ test("comments, and markup in a comment stays text", async ({page, request}) => 
 
     const comment = page.getByRole("listitem").filter({hasText: "Mina"});
     await expect(comment).toContainText(markup);
+    await expect(comment).toContainText("Mina Gost");
     await expect(page.locator("main img, main li b b")).toHaveCount(0);
     await comment.getByRole("button", {name: "Sviđa mi se (0)", exact: true}).click();
     await expect(comment.getByRole("button", {name: "Sviđa mi se (1)", exact: true})).toBeVisible();

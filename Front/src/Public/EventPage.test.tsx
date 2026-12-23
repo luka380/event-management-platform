@@ -9,7 +9,7 @@ import type {User} from "../models.ts";
 import {EventPage} from "./EventPage.tsx";
 
 const comment = {
-    id: 9, authorName: "Mina", text: "<b>Zdravo</b>", createdAt: "2026-01-01T10:00:00Z", likes: 0, dislikes: 0,
+    id: 9, authorName: "Mina", authorType: "GUEST", text: "<b>Zdravo</b>", createdAt: "2026-01-01T10:00:00Z", likes: 0, dislikes: 0,
     myReaction: "NO_ACTION",
 };
 
@@ -35,6 +35,21 @@ describe("EventPage", () => {
         expect(screen.getByRole("link", {name: "#web"})).toHaveAttribute("href", "/search?tag=web");
         expect(await screen.findByRole("link", {name: "Drugi koncert"})).toHaveAttribute("href", "/events/6");
         expect(await screen.findByText("<b>Zdravo</b>")).toBeInTheDocument();
+    });
+
+    it("marks who a comment comes from, so that a guest cannot pose as the organizer", async () => {
+        server({
+            "GET events/5/comments?page=0&size=10": ok(page([
+                {...comment, id: 1, authorName: "Marko Admin", authorType: "ORGANIZER"},
+                {...comment, id: 2, authorName: "Ana Admin", authorType: "STAFF"},
+                {...comment, id: 3, authorName: "Marko Admin", authorType: "GUEST"},
+            ])),
+        });
+        show();
+        const texts = (await screen.findAllByText("<b>Zdravo</b>")).map((text) => text.closest("li")?.textContent);
+        expect(texts[0]).toContain("Organizator događaja");
+        expect(texts[1]).toContain("Tim sajta");
+        expect(texts[2]).toContain("Gost");
     });
 
     it("offers management only to the author and administrators", async () => {

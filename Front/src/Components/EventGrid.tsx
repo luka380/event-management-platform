@@ -1,8 +1,9 @@
 import {Link} from "react-router";
 import type {EventSummary} from "../models.ts";
-import {formatDateTime} from "../texts.ts";
+import {useLanguage} from "../i18n/LanguageContext.ts";
 
 export function EventGrid({events, note}: { events: EventSummary[]; note?: (event: EventSummary) => string }) {
+    const {formatDateTime} = useLanguage();
     return (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {events.map((event) => (

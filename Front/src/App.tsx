@@ -1,9 +1,12 @@
-import {Link, NavLink, Route, Routes} from "react-router";
+import {useEffect} from "react";
+import {Link, NavLink, Route, Routes, useLocation, useNavigationType} from "react-router";
 import {useAuth} from "./AuthContext.ts";
+import {LanguageSwitch} from "./Components/LanguageSwitch.tsx";
 import {LoginBox} from "./Components/LoginBox.tsx";
 import {Section} from "./Components/Section.tsx";
 import {tabClass} from "./Components/styles.ts";
 import {EmsArea} from "./EMS/EmsArea.tsx";
+import {useLanguage} from "./i18n/LanguageContext.ts";
 import {CategoriesPage} from "./Public/CategoriesPage.tsx";
 import {EventPage} from "./Public/EventPage.tsx";
 import {HomePage} from "./Public/HomePage.tsx";
@@ -12,19 +15,25 @@ import {SearchPage} from "./Public/SearchPage.tsx";
 
 export default function App() {
     const {user} = useAuth();
+    const {t} = useLanguage();
+    useScrollToTop();
     return (
         <div className="flex min-h-svh flex-col">
             <header className="border-b border-gray-200 bg-white">
                 <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
                     <Link to="/" className="text-lg font-bold tracking-tight text-indigo-700">Event Booker</Link>
-                    <nav aria-label="Glavni meni" className="order-last flex w-full flex-wrap gap-1 md:order-none md:w-auto">
-                        <NavLink end to="/" className={tabClass}>Početna</NavLink>
-                        <NavLink to="/most-viewed" className={tabClass}>Najposećeniji</NavLink>
-                        <NavLink to="/categories" className={tabClass}>Kategorije</NavLink>
-                        <NavLink to="/search" className={tabClass}>Pretraga</NavLink>
-                        {user && <NavLink to="/ems" className={tabClass}>Upravljanje</NavLink>}
+                    <nav aria-label={t.mainMenu} className="order-last flex w-full flex-wrap gap-1 md:order-none md:w-auto">
+                        <NavLink end to="/" className={tabClass}>{t.home}</NavLink>
+                        <NavLink to="/most-viewed" className={tabClass}>{t.mostViewed}</NavLink>
+                        <NavLink to="/categories" className={tabClass}>{t.categories}</NavLink>
+                        <NavLink to="/search" className={tabClass}>{t.search}</NavLink>
+                        {user && <NavLink to="/ems" className={tabClass}>{t.manage}</NavLink>}
                     </nav>
-                    <div className="ml-auto"><LoginBox/></div>
+                    <div className="ml-auto flex items-center gap-3">
+                        <LanguageSwitch/>
+                        {/* A new box for every login, so that the dialog does not come back after logging out. */}
+                        <LoginBox key={user?.id}/>
+                    </div>
                 </div>
             </header>
 
@@ -44,10 +53,20 @@ export default function App() {
     );
 }
 
+/** Opens a new page at its beginning. The browser itself restores the place when somebody goes back. */
+function useScrollToTop() {
+    const {pathname} = useLocation();
+    const navigation = useNavigationType();
+    useEffect(() => {
+        if (navigation !== "POP") window.scrollTo(0, 0);
+    }, [pathname, navigation]);
+}
+
 function NotFound() {
+    const {t} = useLanguage();
     return (
-        <Section title="Stranica ne postoji">
-            <Link to="/" className="text-indigo-700 underline">Nazad na početnu</Link>
+        <Section title={t.pageNotFound}>
+            <Link to="/" className="text-indigo-700 underline">{t.backHome}</Link>
         </Section>
     );
 }

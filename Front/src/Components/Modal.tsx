@@ -1,8 +1,10 @@
 import {type ReactNode, useEffect, useRef} from "react";
 import {Button} from "./Button.tsx";
+import {useLanguage} from "../i18n/LanguageContext.ts";
 
 /** Shown for as long as it is rendered. The browser keeps the focus inside and closes it with Escape. */
 export function Modal({title, onClose, children}: { title: string; onClose: () => void; children: ReactNode }) {
+    const {t} = useLanguage();
     const dialog = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
@@ -23,7 +25,7 @@ export function Modal({title, onClose, children}: { title: string; onClose: () =
         >
             <div className="mb-4 flex items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
-                <Button onClick={onClose}>Zatvori</Button>
+                <Button onClick={onClose}>{t.close}</Button>
             </div>
             {children}
         </dialog>

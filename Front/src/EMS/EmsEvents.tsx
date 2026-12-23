@@ -8,33 +8,21 @@ import {Input} from "../Components/Fields.tsx";
 import {PagedList} from "../Components/PagedList.tsx";
 import {Section} from "../Components/Section.tsx";
 import {BUTTONS} from "../Components/styles.ts";
-import type {EventSummary, User} from "../models.ts";
-import {formatDateTime, fullName} from "../texts.ts";
+import {type EventSummary, fullName, type User} from "../models.ts";
+import {useLanguage} from "../i18n/LanguageContext.ts";
 
 export function EmsEvents({user}: { user: User }) {
-    const [params, setParams] = useSearchParams();
+    const {t, formatDateTime} = useLanguage();
+    const [params] = useSearchParams();
     const search = params.get("search") ?? "";
-    const [text, setText] = useState(search);
     const [deleting, setDeleting] = useState<EventSummary>();
     const [version, setVersion] = useState(0);
 
     return (
-        <Section title="Događaji" right={<Link to="/ems/events/new" className={BUTTONS.primary}>Novi događaj</Link>}>
-            <form
-                className="mb-6 flex max-w-xl items-end gap-3"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    setParams(queryParams({search: text.trim()}));
-                }}
-            >
-                <div className="flex-1">
-                    <Input label="Naslov ili opis" type="search" maxLength={200} value={text}
-                           onChange={(e) => setText(e.target.value)}/>
-                </div>
-                <Button type="submit">Traži</Button>
-            </form>
-            <PagedList<EventSummary> key={search} version={version} path={`events${queryParams({search})}`} size={10}
-                                     empty="Nema događaja.">
+        <Section title={t.events} right={<Link to="/ems/events/new" className={BUTTONS.primary}>{t.newEvent}</Link>}>
+            <EventSearch key={search}/>
+            <PagedList<EventSummary> version={version} path={`events${queryParams({search})}`} size={10}
+                                     empty={t.noEventsFound}>
                 {(events) => (
                     <ul className="divide-y divide-gray-200">
                         {events.map((event) => (
@@ -51,12 +39,12 @@ export function EmsEvents({user}: { user: User }) {
                                     <div className="flex flex-wrap gap-2">
                                         {event.maxCapacity !== null && (
                                             <Link to={`/ems/events/${event.id}/sign-ups`} className={BUTTONS.soft}
-                                                  aria-label={`Prijavljeni: ${event.title}`}>Prijavljeni</Link>
+                                                  aria-label={t.signUpsFor(event.title)}>{t.signUps}</Link>
                                         )}
                                         <Link to={`/ems/events/${event.id}/edit`} className={BUTTONS.soft}
-                                              aria-label={`Izmeni: ${event.title}`}>Izmeni</Link>
-                                        <Button variant="danger" aria-label={`Obriši: ${event.title}`}
-                                                onClick={() => setDeleting(event)}>Obriši</Button>
+                                              aria-label={t.editItem(event.title)}>{t.edit}</Link>
+                                        <Button variant="danger" aria-label={t.removeItem(event.title)}
+                                                onClick={() => setDeleting(event)}>{t.remove}</Button>
                                     </div>
                                 )}
                             </li>
@@ -66,9 +54,9 @@ export function EmsEvents({user}: { user: User }) {
             </PagedList>
             {deleting && (
                 <ConfirmDialog
-                    title="Brisanje događaja"
-                    text={`„${deleting.title}“ će biti trajno obrisan, zajedno sa komentarima i prijavama.`}
-                    confirmLabel="Obriši događaj"
+                    title={t.deleteEventTitle}
+                    text={t.deleteEventText(deleting.title)}
+                    confirmLabel={t.deleteEvent}
                     onClose={() => setDeleting(undefined)}
                     onConfirm={async () => {
                         await api(`events/${deleting.id}`, "DELETE");
@@ -78,5 +66,26 @@ export function EmsEvents({user}: { user: User }) {
                 />
             )}
         </Section>
+    );
+}
+
+function EventSearch() {
+    const {t} = useLanguage();
+    const [params, setParams] = useSearchParams();
+    const [text, setText] = useState(params.get("search") ?? "");
+    return (
+        <form
+            className="mb-6 flex max-w-xl items-end gap-3"
+            onSubmit={(event) => {
+                event.preventDefault();
+                setParams(queryParams({search: text.trim()}));
+            }}
+        >
+            <div className="flex-1">
+                <Input label={t.titleOrDescription} type="search" maxLength={200} value={text}
+                       onChange={(e) => setText(e.target.value)}/>
+            </div>
+            <Button type="submit">{t.find}</Button>
+        </form>
     );
 }

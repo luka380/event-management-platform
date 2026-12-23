@@ -7,19 +7,21 @@ import {EmsEvents} from "./EmsEvents.tsx";
 import {EmsUsers} from "./EmsUsers.tsx";
 import {EditEventPage, NewEventPage} from "./EventForm.tsx";
 import {SignUpsPage} from "./SignUpsPage.tsx";
+import {useLanguage} from "../i18n/LanguageContext.ts";
 
 /** Hides what the user may not do. The server checks every request again. */
 export function EmsArea() {
     const {user} = useAuth();
-    if (!user) return <Section title="Upravljanje">Prijavite se da biste upravljali događajima.</Section>;
+    const {t} = useLanguage();
+    if (!user) return <Section title={t.manage}>{t.logInToManage}</Section>;
     const isAdmin = user.userType === "ADMIN";
 
     return (
         <div className="grid gap-6">
-            <nav aria-label="Upravljanje" className="flex flex-wrap gap-1">
-                <NavLink to="/ems/events" className={tabClass}>Događaji</NavLink>
-                <NavLink to="/ems/categories" className={tabClass}>Kategorije</NavLink>
-                {isAdmin && <NavLink to="/ems/users" className={tabClass}>Korisnici</NavLink>}
+            <nav aria-label={t.manage} className="flex flex-wrap gap-1">
+                <NavLink to="/ems/events" className={tabClass}>{t.events}</NavLink>
+                <NavLink to="/ems/categories" className={tabClass}>{t.categories}</NavLink>
+                {isAdmin && <NavLink to="/ems/users" className={tabClass}>{t.users}</NavLink>}
             </nav>
             <Routes>
                 <Route path="events" element={<EmsEvents user={user}/>}/>

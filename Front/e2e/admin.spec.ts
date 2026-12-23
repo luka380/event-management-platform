@@ -1,3 +1,4 @@
+import type {Page} from "@playwright/test";
 import {admin, expect, login, PASSWORD, Setup, test, unique} from "./helpers.ts";
 
 test("stays logged in after a reload and logs out", async ({page}) => {
@@ -9,9 +10,24 @@ test("stays logged in after a reload and logs out", async ({page}) => {
 
     await page.getByRole("button", {name: "Odjava"}).click();
     await expect(page.getByRole("button", {name: "Prijava"})).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.goto("/ems/users");
     await expect(page.getByText("Prijavite se da biste upravljali događajima.")).toBeVisible();
 });
+
+/** Opens the page of the list with this user. How many there are depends on earlier tests, so it asks the server. */
+async function showPageOf(page: Page, email: string) {
+    const size = 20;
+    for (let index = 0; ; index++) {
+        const response = await page.request.get(`/api/users?page=${index}&size=${size}`);
+        const {items, total} = await response.json() as { items: { email: string }[]; total: number };
+        if (items.some((user) => user.email === email)) {
+            await page.goto(`/ems/users?page=${index + 1}`);
+            return;
+        }
+        expect((index + 1) * size, `${email} is not in the list`).toBeLessThan(total);
+    }
+}
 
 test("creates, changes, deactivates and deletes a user", async ({page, browser}) => {
     const email = `${unique("ana").replace(" ", "-")}@example.com`;
@@ -31,15 +47,9 @@ test("creates, changes, deactivates and deletes a user", async ({page, browser})
     await dialog.getByRole("button", {name: "Sačuvaj"}).click();
     await expect(dialog).toHaveCount(0);
 
-    // New users come last, and earlier tests may have filled the first page.
     const row = page.getByRole("listitem").filter({hasText: email});
-    const next = page.getByRole("button", {name: "Sledeća"});
-    while (await row.count() === 0 && await next.isEnabled()) {
-        const before = await page.getByText(/^Strana/).textContent();
-        await next.click();
-        await expect(page.getByText(/^Strana/)).not.toHaveText(before ?? "");
-        await page.waitForLoadState("networkidle");
-    }
+    await showPageOf(page, email);
+    await expect(row).toBeVisible();
 
     const context = await browser.newContext();
     const other = await context.newPage();
@@ -52,6 +62,7 @@ test("creates, changes, deactivates and deletes a user", async ({page, browser})
     await dialog.getByRole("button", {name: "Sačuvaj"}).click();
     await expect(row).toContainText("Ana Izmenjena");
 
+    await showPageOf(page, email);
     await row.getByRole("button", {name: "Deaktiviraj"}).click();
     await expect(row).toContainText("Neaktivan");
     await other.reload();
@@ -60,6 +71,7 @@ test("creates, changes, deactivates and deletes a user", async ({page, browser})
     await expect(other.getByRole("alert")).toHaveText("Nalog je deaktiviran. Obratite se administratoru.");
     await context.close();
 
+    await showPageOf(page, email);
     await row.getByRole("button", {name: "Aktiviraj"}).click();
     await expect(row).toContainText("Aktivan");
     await row.getByRole("button", {name: "Obriši"}).click();

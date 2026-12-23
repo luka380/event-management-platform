@@ -1,22 +1,27 @@
 import {useState} from "react";
 import {Link, useNavigate, useParams} from "react-router";
 import {api, ApiError, fetchAllCategories} from "../api.ts";
+import {canManage, useAuth} from "../AuthContext.ts";
 import {ErrorMessage, Loading} from "../Components/Feedback.tsx";
 import {Input, Select, Textarea} from "../Components/Fields.tsx";
 import {Form} from "../Components/Form.tsx";
 import {Section} from "../Components/Section.tsx";
 import type {Category, EventSummary} from "../models.ts";
 import {useData} from "../useData.ts";
+import {useLanguage} from "../i18n/LanguageContext.ts";
 
 export function NewEventPage() {
+    const {t} = useLanguage();
     const {data: categories, error, reload} = useData("categories", fetchAllCategories);
     if (error) return <ErrorMessage error={error} onRetry={reload}/>;
     if (!categories) return <Loading/>;
-    return <Section title="Novi događaj"><EventForm categories={categories}/></Section>;
+    return <Section title={t.newEvent}><EventForm categories={categories}/></Section>;
 }
 
 export function EditEventPage() {
     const {eventId} = useParams();
+    const {user} = useAuth();
+    const {t} = useLanguage();
     const id = Number(eventId);
     const {data, error, reload} = useData(`edit/${id}`, async () => {
         if (!Number.isInteger(id)) throw new ApiError("NOT_FOUND");
@@ -25,10 +30,12 @@ export function EditEventPage() {
     });
     if (error) return <ErrorMessage error={error} onRetry={reload}/>;
     if (!data) return <Loading/>;
-    return <Section title="Izmena događaja"><EventForm key={id} event={data.event} categories={data.categories}/></Section>;
+    if (!canManage(user, data.event)) return <ErrorMessage error={new ApiError("FORBIDDEN")}/>;
+    return <Section title={t.editEvent}><EventForm key={id} event={data.event} categories={data.categories}/></Section>;
 }
 
 function EventForm({event, categories}: { event?: EventSummary; categories: Category[] }) {
+    const {t} = useLanguage();
     const navigate = useNavigate();
     const [fields, setFields] = useState({
         title: event?.title ?? "",
@@ -63,25 +70,25 @@ function EventForm({event, categories}: { event?: EventSummary; categories: Cate
 
     if (categories.length === 0) {
         return (
-            <p>Događaj mora da ima kategoriju. <Link to="/ems/categories" className="text-indigo-700 underline">Dodajte
-                prvu kategoriju.</Link></p>
+            <p>{t.categoryNeeded}{" "}
+                <Link to="/ems/categories" className="text-indigo-700 underline">{t.addFirstCategory}</Link></p>
         );
     }
     return (
-        <Form submitLabel="Sačuvaj" onSubmit={save}>
-            <Input label="Naslov" required maxLength={200} {...bind("title")}/>
-            <Textarea label="Opis" required maxLength={5000} rows={6} {...bind("description")}/>
+        <Form submitLabel={t.save} onSubmit={save}>
+            <Input label={t.title} required maxLength={200} {...bind("title")}/>
+            <Textarea label={t.description} required maxLength={5000} rows={6} {...bind("description")}/>
             <div className="grid gap-3 sm:grid-cols-2">
-                <Input label="Početak" type="datetime-local" required {...bind("startsAt")}/>
-                <Input label="Lokacija" required maxLength={200} {...bind("location")}/>
-                <Select label="Kategorija" required {...bind("categoryId")}>
-                    <option value="">Izaberite</option>
+                <Input label={t.startsAt} type="datetime-local" max="9999-12-31T23:59" required {...bind("startsAt")}/>
+                <Input label={t.location} required maxLength={200} {...bind("location")}/>
+                <Select label={t.category} required {...bind("categoryId")}>
+                    <option value="">{t.choose}</option>
                     {categories.map(({id, name}) => <option key={id} value={id}>{name}</option>)}
                 </Select>
-                <Input label="Kapacitet" type="number" min={1} max={1000000} step={1}
-                       hint="Ostavite prazno ako prijava nije potrebna." {...bind("maxCapacity")}/>
+                <Input label={t.capacity} type="number" min={1} max={1000000} step={1}
+                       hint={t.capacityHint} {...bind("maxCapacity")}/>
             </div>
-            <Input label="Tagovi" hint="Odvojeni zarezima, najviše 10." {...bind("tags")}/>
+            <Input label={t.tags} hint={t.tagsHint} {...bind("tags")}/>
         </Form>
     );
 }
