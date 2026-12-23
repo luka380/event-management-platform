@@ -18,7 +18,7 @@ You need Java 21, Maven 3.9 and WildFly 42, which supports Jakarta EE 11.
 2. In WildFly, create a datasource with the JNDI name `java:jboss/datasources/PostgresDS` that points
    to your database. The database user and password are stored there, not in this repository.
 3. Set the variables below in the environment WildFly starts from.
-4. Build and deploy `target/Ispitni_Projekat_F-1.0-SNAPSHOT.war`:
+4. Build and deploy `target/event-platform-1.0-SNAPSHOT.war`:
 
 ```bash
 cd Back && mvn package
